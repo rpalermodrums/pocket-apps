@@ -1,0 +1,9 @@
+{
+  "schema": "pocket.clasp-app/v1",
+  "title": "Contract Explorer",
+  "description": "Browse all installed Pocket providers by domain, inspect live Draft 2020-12 strict input schemas, test calls against your authorized workspace and copy ClaspClient snippets.",
+  "entry": "index.html",
+  "version": "0.1.0",
+  "badge": "Official",
+  "domains": ["capability", "artifact"]
+}

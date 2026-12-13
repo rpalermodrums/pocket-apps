@@ -1,0 +1,223 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harmony &amp; Voicing Bench — Pocket Studio</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./bench.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>Harmony &amp; Voicing Bench</strong>
+        <span>Progressions · Voicings · Reference Audition</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/" aria-current="page">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/explorer/">Contract Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="bench-header">
+      <div>
+        <p class="pk-eyebrow">Zero-DAW Harmony &amp; Listening Workflow</p>
+        <h1>Harmony &amp; Voicing Bench</h1>
+        <p class="pk-lead">
+          Author a rational-time chord progression, propose competing deterministic voicings with
+          transparent voice-leading metrics, audition pure reference synthesis and save explicitly
+          attributed human listening reports.
+        </p>
+      </div>
+      <div class="pk-row">
+        <span class="pk-pill pk-pill-authored">authored progression</span>
+        <span class="pk-pill pk-pill-measurement">symbolic geometry</span>
+        <span class="pk-pill pk-pill-listener">human listening</span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <section class="pk-panel pk-stack">
+      <div class="pk-between">
+        <h2>1. Progression Sketch</h2>
+        <div class="pk-row">
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-preset="eb-minor-cadence">Eb iiø7–V7alt–Imaj7</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-preset="d-dorian-vamp">D Dorian Modal</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-preset="c-turnaround">C Major Turnaround</button>
+        </div>
+      </div>
+
+      <div class="bench-meta-grid">
+        <label class="pk-field">
+          Workspace
+          <select id="workspace-select"></select>
+        </label>
+        <label class="pk-field">
+          Artifact store folder
+          <input type="text" id="store-root" value="harmony-bench-store">
+        </label>
+        <label class="pk-field">
+          Progression label
+          <input type="text" id="prog-label" value="Eb Cadence Study">
+        </label>
+        <label class="pk-field">
+          Reference tempo (BPM)
+          <input type="number" id="tempo-bpm" value="112" min="40" max="240" step="1">
+        </label>
+      </div>
+
+      <div class="bench-key-grid">
+        <label class="pk-field">
+          Key tonic
+          <select id="key-tonic">
+            <option value="C:0">C</option>
+            <option value="D:-1">Db</option>
+            <option value="D:0">D</option>
+            <option value="E:-1" selected>Eb</option>
+            <option value="E:0">E</option>
+            <option value="F:0">F</option>
+            <option value="G:-1">Gb</option>
+            <option value="G:0">G</option>
+            <option value="A:-1">Ab</option>
+            <option value="A:0">A</option>
+            <option value="B:-1">Bb</option>
+            <option value="B:0">B</option>
+          </select>
+        </label>
+        <label class="pk-field">
+          Key mode
+          <select id="key-mode">
+            <option value="major" selected>major</option>
+            <option value="minor">minor</option>
+            <option value="dorian">dorian</option>
+            <option value="mixolydian">mixolydian</option>
+          </select>
+        </label>
+        <label class="pk-field">
+          7alt voicing rule
+          <select id="alt-rule">
+            <option value="b9_b13" selected>b9_b13</option>
+            <option value="#9_b13">#9_b13</option>
+            <option value="competing_candidates">competing_candidates</option>
+          </select>
+        </label>
+        <label class="pk-field">
+          Author name
+          <input type="text" id="author-name" value="Musician">
+        </label>
+      </div>
+
+      <div class="pk-stack">
+        <div class="pk-between">
+          <h3>Chord Spans (arrangement quarter notes)</h3>
+          <button type="button" id="add-chord-btn" class="pk-btn pk-btn-secondary pk-btn-sm">+ Add chord</button>
+        </div>
+        <div id="chords-editor" class="bench-chord-rows"></div>
+      </div>
+
+      <div class="bench-profiles">
+        <span class="pk-eyebrow">Deterministic Voicing Profiles</span>
+        <div class="pk-row">
+          <label class="bench-check"><input type="checkbox" name="profile" value="shell_3_7_plus_bass/v1" checked> shell_3_7_plus_bass/v1</label>
+          <label class="bench-check"><input type="checkbox" name="profile" value="rootless_type_a_b/v1" checked> rootless_type_a_b/v1</label>
+          <label class="bench-check"><input type="checkbox" name="profile" value="drop2_closed/v1" checked> drop2_closed/v1</label>
+          <label class="bench-check"><input type="checkbox" name="profile" value="quartal_modal/v1" checked> quartal_modal/v1</label>
+        </div>
+      </div>
+
+      <div class="pk-row">
+        <button type="button" id="propose-btn" class="pk-btn">Propose Voicings &amp; Render Reference Audio</button>
+        <span class="pk-muted" id="run-status">No winner is ever picked automatically — all profiles are retained side by side.</span>
+      </div>
+    </section>
+
+    <div id="results-area" hidden>
+      <section class="pk-section">
+        <div class="pk-between">
+          <div>
+            <h2>2. Voicing Candidates &amp; Pitch Canvas</h2>
+            <p class="pk-muted" id="proposal-summary"></p>
+          </div>
+          <span class="pk-pill pk-pill-measurement">winner_selected: false</span>
+        </div>
+
+        <div id="candidates-grid" class="bench-candidates"></div>
+
+        <div class="pk-panel bench-canvas-panel">
+          <div class="pk-between">
+            <strong id="selected-title">Selected voicing</strong>
+            <span class="pk-muted" id="selected-metrics"></span>
+          </div>
+          <canvas id="roll-canvas" class="bench-canvas" height="220" aria-label="Piano roll of selected voicing notes"></canvas>
+          <div class="bench-audition-box">
+            <div class="pk-between">
+              <strong>Reference Synthesis Preview</strong>
+              <span class="pk-pill pk-pill-warn">Deterministic reference synth — not production or source PCM</span>
+            </div>
+            <audio id="preview-audio" controls preload="metadata"></audio>
+          </div>
+        </div>
+      </section>
+
+      <section class="pk-section bench-feedback-grid">
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h2>3. Record Human Listening Report</h2>
+            <span class="pk-pill pk-pill-listener">actor_kind: human</span>
+          </div>
+          <p class="pk-muted">
+            Playback never saves a verdict. Confirm that you listened to the selected preview to
+            record an immutable <code>pocket.practice-feedback/v2</code> report.
+          </p>
+          <div class="bench-fb-row">
+            <label class="pk-field">
+              Reviewer name
+              <input type="text" id="fb-actor" value="Musician">
+            </label>
+            <label class="pk-field">
+              Decision (optional)
+              <select id="fb-decision">
+                <option value="">Observation only (no decision)</option>
+                <option value="keep">keep</option>
+                <option value="revise">revise</option>
+                <option value="reject">reject</option>
+                <option value="no_addition">no_addition</option>
+              </select>
+            </label>
+          </div>
+          <label class="pk-field">
+            What did you hear?
+            <textarea id="fb-note" class="pk-textarea" rows="3" placeholder="e.g., Rootless type A sits cleanly in the middle register; bass voice-leading is smooth on the V7alt resolution."></textarea>
+          </label>
+          <label class="bench-check">
+            <input type="checkbox" id="fb-confirmed">
+            I listened to this reference synthesis preview for the selected voicing.
+          </label>
+          <div class="pk-row">
+            <button type="button" id="save-fb-btn" class="pk-btn">Save Human Listening Report</button>
+            <span class="pk-muted" id="fb-status"></span>
+          </div>
+        </div>
+
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Saved Listening Reports</h3>
+            <span class="pk-muted" id="reports-count">0 saved</span>
+          </div>
+          <ul id="reports-list" class="bench-reports"></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

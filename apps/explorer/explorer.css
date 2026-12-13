@@ -1,0 +1,94 @@
+/* SPDX-License-Identifier: MIT */
+.exp-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.exp-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.exp-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 76vh;
+}
+
+.exp-ro-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.exp-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.exp-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exp-item:hover {
+  background: var(--surface-alt);
+  border-color: var(--line);
+}
+
+.exp-item[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.exp-item strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84rem;
+  color: var(--heading);
+}
+
+.exp-item span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.exp-try-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+#schema-pre,
+#call-result {
+  max-height: 360px;
+}
+
+@media (max-width: 900px) {
+  .exp-layout { grid-template-columns: 1fr; }
+  .exp-sidebar { max-height: 360px; }
+}

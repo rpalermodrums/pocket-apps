@@ -1,0 +1,81 @@
+# Pocket Apps
+
+Focused, local-first musical micro-applications built on top of
+[Pocket](https://github.com/rpalermodrums/pocket)'s **Clasp** local gateway
+(`pocket.clasp/v1`).
+
+Every app in this repository is plain static HTML, CSS and ES module JavaScript
+with **zero build step**, **zero external CDNs** and **zero imports of Pocket's
+Python internals**. All musical analysis, synthesis, audio streaming and
+evidence storage flow through Clasp on `127.0.0.1`.
+
+## Included micro-apps
+
+| App | What it does | Pocket domains |
+|---|---|---|
+| [**AURAL Lens**](apps/aural-lens/) | Build, inspect and audition portable `.aural` recording stores: spectral bands, loudness, dropouts, tempo/groove hypotheses, cue candidates, chords and bar-by-bar edition diffs | `audio` |
+| [**Harmony & Voicing Bench**](apps/harmony-bench/) | Author rational-time chord progressions, compare all 4 deterministic voicing profiles on a pitch canvas, audition pure NumPy/SciPy reference audio and save attributed `pocket.practice-feedback/v2` human listening reports | `harmony`, `midi`, `practice` |
+| [**Contract Explorer**](apps/explorer/) | Browse every installed Pocket provider by domain, inspect live Draft 2020-12 strict input schemas, run workspace-scoped test calls, inspect `pocket.error/v3` refusals and view the gateway audit log | `capability`, `artifact` |
+| [**Audio Identity Checker**](apps/audio-check/) | Minimal ~50-line starter template showing how to list workspace audio, hash exact bytes via `identify_audio` and stream local audio | `audio` |
+
+## Quick start
+
+With [Pocket](https://github.com/rpalermodrums/pocket) installed (Clasp gateway
+support):
+
+```sh
+git clone https://github.com/rpalermodrums/pocket-apps.git
+pocket clasp --workspace ./my-music --apps-dir ./pocket-apps/apps --port 0
+```
+
+Open the printed `http://127.0.0.1:<port>/` URL in your browser to see all four
+apps on the Clasp App Shelf.
+
+You can also mount any single micro-app on its own — every app folder is
+self-contained:
+
+```sh
+pocket clasp   --workspace ./my-music   --app-dir harmony-bench=./pocket-apps/apps/harmony-bench   --port 0
+```
+
+## Build your own micro-app
+
+A Pocket micro-app is a plain folder containing `index.html`, `manifest.json`
+and your JS/CSS:
+
+1. Copy [`apps/audio-check/`](apps/audio-check/) into a new folder.
+2. Import the Clasp browser SDK served automatically on the same loopback origin:
+
+   ```js
+   import { ClaspClient } from "/clasp/v1/client.mjs";
+
+   const clasp = ClaspClient.fromDocument();
+   const receipt = await clasp.call("identify_audio", { path: "takes/demo.wav" });
+   ```
+
+3. Keep Pocket's four invariants intact in your UI:
+   - Identify recordings by SHA-256 bytes, not filenames.
+   - Keep clocks explicit (source frames vs. arrangement beats).
+   - Keep `measurement`, `hypothesis`, `authored` and `listener` records visually distinct.
+   - Never overwrite originals, and never auto-save a listening verdict from playback.
+4. Mount it with `pocket clasp --workspace ./my-music --app-dir my-app=./my-app`.
+
+## Development & checks
+
+Edit shared design tokens in [`shared/pocket-ui.css`](shared/pocket-ui.css) and
+propagate them to every standalone app folder:
+
+```sh
+python3 scripts/sync_shared.py
+python3 scripts/sync_shared.py --check
+```
+
+With Pocket installed in your environment, run the real Clasp integration tests:
+
+```sh
+pytest -q tests/test_apps_integration.py
+```
+
+## License
+
+MIT License — see [LICENSE](LICENSE). Fork, copy or adapt any app freely.

@@ -1,0 +1,46 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify shared CSS sync
+        run: python3 scripts/sync_shared.py --check
+      - name: Validate app manifests and static hygiene
+        run: |
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+
+          apps = Path("apps")
+          count = 0
+          for child in sorted(apps.iterdir()):
+              if not child.is_dir():
+                  continue
+              count += 1
+              manifest = json.loads((child / "manifest.json").read_text(encoding="utf-8"))
+              assert manifest["schema"] == "pocket.clasp-app/v1", child
+              assert manifest["title"].strip(), child
+              entry = child / manifest.get("entry", "index.html")
+              assert entry.is_file(), f"Missing entry for {child}"
+              assert (child / "pocket-ui.css").is_file(), f"Missing pocket-ui.css in {child}"
+          assert count >= 4, f"Expected at least 4 apps, found {count}"
+          print(f"Validated {count} Clasp micro-app manifests.")
+          EOF
+      - name: Check JavaScript syntax
+        run: |
+          for f in apps/*/*.js; do
+            node --check "$f"
+          done

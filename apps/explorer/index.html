@@ -1,0 +1,132 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contract Explorer — Pocket Studio</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./explorer.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>Contract Explorer</strong>
+        <span>Live Schemas · Clasp Workbench</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/explorer/" aria-current="page">Contract Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="exp-header">
+      <div>
+        <p class="pk-eyebrow">Tool Builders &amp; Community Micro-Apps</p>
+        <h1>Provider &amp; Contract Explorer</h1>
+        <p class="pk-lead">
+          Inspect live schemas from the installed Pocket package, run workspace-scoped test calls,
+          read structured <code>pocket.error/v3</code> refusals and copy ready-to-use browser SDK snippets.
+        </p>
+      </div>
+      <button type="button" id="refresh-audit-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Refresh Audit Log</button>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <div class="exp-layout">
+      <aside class="pk-panel exp-sidebar">
+        <div class="pk-stack">
+          <input type="search" id="search-input" class="pk-input" placeholder="Filter providers (e.g. aural, harmony, midi)…" aria-label="Filter providers">
+          <div class="pk-row">
+            <select id="domain-filter" class="pk-select pk-grow" aria-label="Filter by domain">
+              <option value="">All domains</option>
+            </select>
+            <label class="exp-ro-check"><input type="checkbox" id="ro-only"> Read-only</label>
+          </div>
+          <span class="pk-muted" id="list-count">Loading…</span>
+        </div>
+        <ul id="provider-list" class="exp-list"></ul>
+      </aside>
+
+      <section class="pk-stack exp-detail">
+        <div id="detail-empty" class="pk-panel pk-muted">
+          Select a provider on the left to inspect its strict JSON Schema and run a workspace-scoped test call.
+        </div>
+
+        <div id="detail-panel" class="pk-stack" hidden>
+          <div class="pk-panel pk-stack">
+            <div class="pk-between">
+              <div>
+                <h2 id="p-name"></h2>
+                <p class="pk-muted" id="p-desc"></p>
+              </div>
+              <div class="pk-row" id="p-badges"></div>
+            </div>
+
+            <div class="exp-try-grid">
+              <label class="pk-field">
+                Workspace
+                <select id="workspace-select"></select>
+              </label>
+              <label class="pk-field">
+                Arguments JSON (validated strictly)
+                <textarea id="args-editor" class="pk-textarea" rows="8"></textarea>
+              </label>
+            </div>
+
+            <div class="pk-row">
+              <button type="button" id="run-btn" class="pk-btn">Run via Clasp</button>
+              <button type="button" id="copy-sdk-btn" class="pk-btn pk-btn-secondary">Copy ClaspClient JS</button>
+              <span class="pk-muted" id="copy-status"></span>
+            </div>
+
+            <div id="call-error" class="pk-alert" role="alert" hidden></div>
+            <div id="call-result-wrap" hidden>
+              <p class="pk-eyebrow">Verified Provider Receipt</p>
+              <pre id="call-result"></pre>
+            </div>
+          </div>
+
+          <div class="pk-panel pk-stack">
+            <div class="pk-between">
+              <h3>Strict Input Schema (Draft 2020-12)</h3>
+              <span class="pk-pill">additionalProperties: false</span>
+            </div>
+            <pre id="schema-pre"></pre>
+          </div>
+
+          <div class="pk-panel pk-stack">
+            <div class="pk-between">
+              <h3>Browser SDK Snippet</h3>
+              <span class="pk-pill">/clasp/v1/client.mjs</span>
+            </div>
+            <pre id="sdk-pre"></pre>
+          </div>
+        </div>
+
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Recent Gateway Audit Log</h3>
+            <span class="pk-muted" id="audit-count">0 calls</span>
+          </div>
+          <table class="pk-table" aria-label="Gateway audit log">
+            <thead>
+              <tr><th>Provider</th><th>Status</th><th>Code</th><th>Actor</th><th>Duration</th></tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

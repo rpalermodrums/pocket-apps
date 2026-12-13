@@ -1,0 +1,182 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AURAL Lens — Pocket Studio</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./lens.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>AURAL Lens</strong>
+        <span>Evidence Explorer · pocket.aural/v1</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/" aria-current="page">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/explorer/">Contract Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="lens-header">
+      <div>
+        <p class="pk-eyebrow">Layer 1 Evidence · Strict Kind Separation</p>
+        <h1>AURAL Lens</h1>
+        <p class="pk-lead">
+          Inspect whole-recording measurements, tempo/chord hypotheses and cue candidates pinned to
+          exact SHA-256 bytes and integer source frames <code>[start_frame, end_frame)</code>.
+        </p>
+      </div>
+      <div class="pk-row">
+        <span class="pk-pill pk-pill-measurement">measurement</span>
+        <span class="pk-pill pk-pill-hypothesis">hypothesis</span>
+        <span class="pk-pill pk-pill-authored">authored</span>
+        <span class="pk-pill pk-pill-listener">listener</span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <section class="lens-workspace-bar pk-panel">
+      <div class="lens-controls-grid">
+        <label class="pk-field">
+          Workspace
+          <select id="workspace-select"></select>
+        </label>
+        <label class="pk-field">
+          Existing .aural edition
+          <select id="aural-select">
+            <option value="">Scanning workspace…</option>
+          </select>
+        </label>
+        <div class="lens-action-align">
+          <button type="button" id="inspect-btn" class="pk-btn">Open Edition</button>
+          <button type="button" id="refresh-btn" class="pk-btn pk-btn-secondary">Refresh</button>
+        </div>
+      </div>
+
+      <details class="lens-build-drawer">
+        <summary>Build a new .aural edition from a workspace audio file</summary>
+        <div class="lens-build-grid">
+          <label class="pk-field">
+            Source recording (.wav / .flac)
+            <select id="audio-select"></select>
+          </label>
+          <label class="pk-field">
+            Build profile
+            <select id="profile-select">
+              <option value="signal">signal (fast bands &amp; dropouts)</option>
+              <option value="musical">musical (signal + tempo, attacks &amp; chords)</option>
+              <option value="dj_prep">dj_prep (bands, loudness, drum grid, groove &amp; dropouts)</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            New .aural filename (never overwrites)
+            <input type="text" id="output-name" placeholder="recording-musical.aural">
+          </label>
+          <div class="lens-action-align">
+            <button type="button" id="build-btn" class="pk-btn">Build .aural</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div id="empty-state" class="pk-section">
+      <div class="pk-notice">
+        Choose an existing <code>.aural</code> file above or expand <strong>Build a new .aural edition</strong>
+        to analyze a local recording without touching its original bytes.
+      </div>
+    </div>
+
+    <div id="edition-view" hidden>
+      <section class="pk-section">
+        <div class="pk-between">
+          <div>
+            <h2 id="edition-title">Recording</h2>
+            <p class="pk-muted" id="edition-subtitle"></p>
+          </div>
+          <div class="pk-row" id="edition-badges"></div>
+        </div>
+
+        <div class="lens-timeline-panel pk-panel">
+          <div class="pk-between">
+            <div class="pk-row">
+              <strong>Evidence Timeline</strong>
+              <span class="pk-pill pk-pill-measurement">Signal Bands</span>
+              <span class="pk-pill pk-pill-hypothesis">Beats &amp; Chords</span>
+            </div>
+            <span class="mono pk-muted" id="cursor-readout">Click timeline to inspect frame &amp; seek</span>
+          </div>
+
+          <canvas id="timeline-canvas" class="lens-canvas" height="190" aria-label="Spectral energy, beats, and harmony timeline"></canvas>
+
+          <div class="lens-audio-bar" id="audio-bar">
+            <div class="pk-between">
+              <span class="pk-muted" id="audio-status">Looking for matching audio in workspace…</span>
+              <span class="pk-muted">Browser playback is auditioning only — never a listening verdict.</span>
+            </div>
+            <audio id="audio-player" controls preload="metadata" hidden></audio>
+          </div>
+        </div>
+      </section>
+
+      <section class="pk-section lens-panels-grid">
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Recording Identity &amp; Layers</h3>
+            <span class="pk-pill pk-pill-measurement">measurement</span>
+          </div>
+          <dl class="pk-dl" id="identity-dl"></dl>
+          <table class="pk-table" aria-label="AURAL layers">
+            <thead>
+              <tr><th>Layer</th><th>Records</th><th>Coverage</th></tr>
+            </thead>
+            <tbody id="layers-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Tempo, Groove &amp; Cue Candidates</h3>
+            <span class="pk-pill pk-pill-hypothesis">hypothesis</span>
+          </div>
+          <dl class="pk-dl" id="tempo-dl"></dl>
+          <div id="cue-list" class="lens-cues"></div>
+        </div>
+      </section>
+
+      <section class="pk-section lens-panels-grid">
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Harmony &amp; Chord Hypotheses</h3>
+            <span class="pk-pill pk-pill-hypothesis">hypothesis</span>
+          </div>
+          <div id="chords-list" class="lens-chords"></div>
+        </div>
+
+        <div class="pk-panel pk-stack">
+          <div class="pk-between">
+            <h3>Compare Sibling Editions</h3>
+            <span class="pk-pill pk-pill-measurement">aural_compare_editions</span>
+          </div>
+          <div class="pk-row">
+            <select id="compare-select" class="pk-select pk-grow"></select>
+            <button type="button" id="compare-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Compare</button>
+          </div>
+          <div id="compare-output" class="pk-muted">Select another .aural edition to run a bar-by-bar diff.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

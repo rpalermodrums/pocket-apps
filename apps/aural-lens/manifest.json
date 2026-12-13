@@ -1,0 +1,9 @@
+{
+  "schema": "pocket.clasp-app/v1",
+  "title": "AURAL Lens",
+  "description": "Inspect and audition portable .aural recording stores — spectral energy bands, loudness, rhythm grids, chord hypotheses, cue candidates and bar-by-bar edition diffs.",
+  "entry": "index.html",
+  "version": "0.1.0",
+  "badge": "Official",
+  "domains": ["audio"]
+}

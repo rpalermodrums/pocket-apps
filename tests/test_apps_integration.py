@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: MIT
+"""Real Clasp integration tests for all micro-apps in pocket-apps."""
+from __future__ import annotations
+
+import http.client
+import json
+import math
+import struct
+import subprocess
+import sys
+import threading
+import wave
+from pathlib import Path
+
+import pytest
+
+from pocket_music.clasp import (
+    ClaspConfig,
+    ClaspWorkspace,
+    discover_apps_dir,
+    make_clasp_server,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _write_groove_wav(path: Path, *, sample_rate: int = 44100, duration_s: float = 2.0) -> Path:
+    n_frames = int(sample_rate * duration_s)
+    samples = []
+    for i in range(n_frames):
+        t = i / sample_rate
+        beat_env = math.exp(-((t % 0.5) * 14.0))
+        val = 0.38 * beat_env * math.sin(2.0 * math.pi * 65.0 * t) + 0.16 * math.sin(2.0 * math.pi * 220.0 * t)
+        samples.append(int(max(-0.95, min(0.95, val)) * 32767))
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(struct.pack(f"<{n_frames}h", *samples))
+    return path
+
+
+def _call(server, path: str, *, data=None, headers=None, method=None):
+    conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=30)
+    req_headers: dict[str, str] = {}
+    if data is not None:
+        req_headers["Content-Type"] = "application/json"
+        req_headers["Origin"] = server.origin
+        req_headers["X-Pocket-CSRF"] = server.gateway.config.csrf_token
+    if headers:
+        req_headers.update(headers)
+    body = json.dumps(data).encode("utf-8") if data is not None else None
+    conn.request(method or ("POST" if body is not None else "GET"), path, body=body, headers=req_headers)
+    resp = conn.getresponse()
+    raw = resp.read()
+    ctype = resp.headers.get("Content-Type", "")
+    parsed = json.loads(raw) if raw and "application/json" in ctype else raw
+    status, resp_headers = resp.status, dict(resp.headers)
+    conn.close()
+    return status, parsed, resp_headers
+
+
+@pytest.fixture
+def clasp_with_apps(tmp_path: Path):
+    ws = tmp_path / "studio"
+    ws.mkdir()
+    _write_groove_wav(ws / "sketch.wav")
+    mounts = discover_apps_dir(REPO_ROOT / "apps")
+    config = ClaspConfig(
+        workspaces=(ClaspWorkspace("default", ws.resolve()),),
+        app_mounts=mounts,
+        include_builtin_apps=False,
+    )
+    server = make_clasp_server(config, port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server, ws
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=2)
+
+
+def test_shared_css_in_sync():
+    res = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "sync_shared.py"), "--check"], check=False)
+    assert res.returncode == 0
+
+
+def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
+    server, _ = clasp_with_apps
+    st, info, _ = _call(server, "/clasp/v1/info")
+    assert st == 200
+    app_ids = {a["app_id"] for a in info["apps"]}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench"}
+
+    for app_id in sorted(app_ids):
+        st, html, hdrs = _call(server, f"/apps/{app_id}/")
+        assert st == 200, app_id
+        assert f'content="{server.gateway.config.csrf_token}"'.encode() in html
+        assert "default-src 'self'" in hdrs["Content-Security-Policy"]
+        st_css, css, _ = _call(server, f"/apps/{app_id}/pocket-ui.css")
+        assert st_css == 200 and len(css) > 100
+
+
+def test_aural_lens_workflow(clasp_with_apps):
+    server, ws = clasp_with_apps
+    st, built, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_build",
+        data={"arguments": {"path": "sketch.wav", "output_path": "sketch-signal.aural", "profile": "signal"}},
+    )
+    assert st == 200, built
+    assert (ws / "sketch-signal.aural").is_file()
+
+    st, inspected, _ = _call(server, "/clasp/v1/providers/aural_inspect", data={"arguments": {"path": "sketch-signal.aural"}})
+    assert st == 200 and inspected["result"]["source"]["sample_rate"] == 44100
+
+    st, queried, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_query",
+        data={"arguments": {"path": "sketch-signal.aural", "layer": "signal.window", "start_frame": 0, "end_frame": inspected["result"]["source"]["frames"], "limit": 20}},
+    )
+    assert st == 200 and len(queried["result"]["rows"]) > 0
+
+
+def test_harmony_bench_voicing_preview_stream_and_feedback(clasp_with_apps):
+    server, _ = clasp_with_apps
+    store = "harmony-store"
+    attr = {"actor": "Musician", "actor_kind": "human", "statement": "Cadence", "uncertainty": []}
+
+    st, prog, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_progression_create",
+        data={
+            "actor_kind": "human",
+            "arguments": {
+                "store_root": store,
+                "request_id": "hb-prog-1",
+                "definition": {
+                    "label": "Eb Cadence",
+                    "clock": {"space": "arrangement_qn", "length_qn": {"n": 8, "d": 1}, "pickup_qn": {"n": 0, "d": 1}},
+                    "key_regions": [
+                        {
+                            "id": "kr-1",
+                            "span_qn": [{"n": 0, "d": 1}, {"n": 8, "d": 1}],
+                            "key": {"tonic": {"step": "E", "alter": -1}, "mode": "major"},
+                            "basis": "authored",
+                            "attribution": attr,
+                        }
+                    ],
+                    "spans": [
+                        {
+                            "span_id": "s1",
+                            "start_qn": {"n": 0, "d": 1},
+                            "end_qn": {"n": 4, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "F", "alter": 0}, "quality": "m7b5"},
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                        {
+                            "span_id": "s2",
+                            "start_qn": {"n": 4, "d": 1},
+                            "end_qn": {"n": 8, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "B", "alter": -1}, "quality": "7alt"},
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                    ],
+                },
+            },
+        },
+    )
+    assert st == 200, prog
+    prog_h = prog["result"]["artifacts"]["progression"]
+
+    st, prop, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_voicing_propose",
+        data={
+            "arguments": {
+                "store_root": store,
+                "request_id": "hb-prop-1",
+                "definition": {
+                    "label": "Two voicings",
+                    "progression": prog_h,
+                    "voicing_profiles": ["shell_3_7_plus_bass/v1", "drop2_closed/v1"],
+                    "alt_voicing_rule": "b9_b13",
+                    "register_bounds": {"bass_midi": [36, 55], "comp_midi": [48, 74]},
+                },
+            }
+        },
+    )
+    assert st == 200, prop
+    cands = prop["result"]["candidates"]
+    assert len(cands) == 2
+
+    st, tm, _ = _call(
+        server,
+        "/clasp/v1/providers/musical_time",
+        data={
+            "arguments": {
+                "operation": "create",
+                "store_root": store,
+                "request_id": "hb-tm-1",
+                "definition": {
+                    "source_context": {
+                        "schema": "pocket.time-context/v1",
+                        "context_id": "hb-120",
+                        "attribution": "Harmony Bench test",
+                    },
+                    "domain_qn": {"start": {"n": 0, "d": 1}, "end": {"n": 8, "d": 1}},
+                    "tempo": [{"at_qn": {"n": 0, "d": 1}, "bpm": {"n": 120, "d": 1}, "interpolation": "step"}],
+                    "host_origin": {"arrangement_qn": {"n": 0, "d": 1}, "host_seconds": {"n": 0, "d": 1}},
+                },
+            }
+        },
+    )
+    assert st == 200, tm
+    tm_h = tm["result"]["artifacts"]["time_map"]
+
+    renders, previews = [], []
+    for idx, cand in enumerate(cands):
+        st, ren, _ = _call(
+            server,
+            "/clasp/v1/providers/midi_reference_render",
+            data={
+                "arguments": {
+                    "store_root": store,
+                    "request_id": f"hb-ren-{idx}",
+                    "material": cand["material"],
+                    "time_map": tm_h,
+                    "sample_rate": 44100,
+                    "channels": 2,
+                }
+            },
+        )
+        assert st == 200, ren
+        renders.append(ren["result"]["artifacts"]["render"])
+        st, prev, _ = _call(
+            server,
+            "/clasp/v1/providers/practice_preview",
+            data={
+                "arguments": {
+                    "store_root": store,
+                    "request_id": f"hb-prev-{idx}",
+                    "render": renders[-1],
+                    "profile": "browser-pcm16-original-rate/v1",
+                }
+            },
+        )
+        assert st == 200, prev
+        previews.append(prev["result"])
+
+    audio_rel = f"{store}/{previews[0]['artifacts']['audio']['artifact_uri']}"
+    st, wav_chunk, hdrs = _call(server, f"/clasp/v1/workspace/media/{audio_rel}", headers={"Range": "bytes=0-43"})
+    assert st == 206 and len(wav_chunk) == 44 and hdrs["Content-Type"] == "audio/wav"
+
+    st, comp, _ = _call(
+        server,
+        "/clasp/v1/providers/midi_reference_compare",
+        data={
+            "actor_kind": "human",
+            "arguments": {
+                "store_root": store,
+                "request_id": "hb-comp-1",
+                "question": "Shell vs Drop-2",
+                "baseline_render": renders[0],
+                "candidate_renders": [renders[1]],
+                "attribution": attr,
+            },
+        },
+    )
+    assert st == 200, comp
+
+    frames = previews[0]["change_summary"]["frames"]
+    st, fb, _ = _call(
+        server,
+        "/clasp/v1/providers/practice_feedback",
+        data={
+            "actor_kind": "human",
+            "arguments": {
+                "store_root": store,
+                "request_id": "hb-fb-1",
+                "comparison": comp["result"]["artifacts"]["comparison"],
+                "render": renders[0],
+                "interval_frames": [0, frames],
+                "actor": "Musician",
+                "actor_kind": "human",
+                "note": "Synthetic fixture check; no listening performed.",
+                "decision": "keep",
+                "preview": previews[0]["artifacts"]["preview"],
+            },
+        },
+    )
+    assert st == 200, fb
+    assert fb["result"]["artifacts"]["feedback"]["artifact_schema"] == "pocket.practice-feedback/v2"

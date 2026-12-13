@@ -1,0 +1,49 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio Identity Checker — Clasp Starter App</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip">
+      <div class="pk-topbar-title">
+        <strong>Audio Identity Checker</strong>
+        <span>Community Starter Micro-App</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav">
+      <a class="pk-nav-link" href="/">← Back to App Shelf</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell pk-shell-narrow pk-stack">
+    <div>
+      <p class="pk-eyebrow">Starter Template · MIT Licensed</p>
+      <h1>Exact Audio Identity Checker</h1>
+      <p class="pk-lead">
+        A minimal ~50-line micro-app mounted with <code>--app-dir</code>. Pick any audio file in
+        your authorized workspace to hash its exact bytes via <code>identify_audio</code>.
+      </p>
+    </div>
+
+    <div id="error" class="pk-alert" role="alert" hidden></div>
+
+    <section class="pk-panel pk-stack">
+      <div class="pk-row">
+        <select id="file-select" class="pk-select pk-grow"></select>
+        <button type="button" id="check-btn" class="pk-btn">Identify Bytes</button>
+      </div>
+      <audio id="player" controls hidden></audio>
+      <pre id="output" hidden></pre>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
