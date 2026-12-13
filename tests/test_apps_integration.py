@@ -90,7 +90,7 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
     st, info, _ = _call(server, "/clasp/v1/info")
     assert st == 200
     app_ids = {a["app_id"] for a in info["apps"]}
-    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench"}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "pad-kit", "stem-bench"}
 
     for app_id in sorted(app_ids):
         st, html, hdrs = _call(server, f"/apps/{app_id}/")
@@ -293,3 +293,151 @@ def test_harmony_bench_voicing_preview_stream_and_feedback(clasp_with_apps):
     )
     assert st == 200, fb
     assert fb["result"]["artifacts"]["feedback"]["artifact_schema"] == "pocket.practice-feedback/v2"
+
+
+def test_stem_bench_eq_carve_and_catmull_rom_resample(clasp_with_apps):
+    server, ws = clasp_with_apps
+    st, caps, _ = _call(server, "/clasp/v1/providers/inspect_dsp_capabilities", data={"arguments": {}})
+    assert st == 200, caps
+    assert caps["result"]["profiles"]["catmull_rom_cubic/v1"]["available"] is True
+
+    # Zero-phase EQ & Mid/Side stem carve into a fresh subdirectory
+    st, carved, _ = _call(
+        server,
+        "/clasp/v1/providers/stem_extract_eq",
+        data={
+            "arguments": {
+                "source_path": "sketch.wav",
+                "output_path": "stems/sketch-vocal.wav",
+                "hpf_hz": 250.0,
+                "lpf_hz": 6500.0,
+                "side_attenuation_db": -18.0,
+                "zero_phase": True,
+            }
+        },
+    )
+    assert st == 200, carved
+    assert (ws / "stems" / "sketch-vocal.wav").is_file()
+
+    # Stream carved WAV back via Clasp byte-range endpoint
+    st, chunk, hdrs = _call(
+        server,
+        "/clasp/v1/workspace/media/stems/sketch-vocal.wav",
+        headers={"Range": "bytes=0-43"},
+    )
+    assert st == 206 and len(chunk) == 44 and hdrs["Content-Type"] == "audio/wav"
+
+    # Dependency-free Catmull-Rom cubic resample to 48 kHz
+    st, res, _ = _call(
+        server,
+        "/clasp/v1/providers/resample_audio",
+        data={
+            "arguments": {
+                "input_path": "sketch.wav",
+                "output_path": "dsp/sketch-48k.wav",
+                "target_sr": 48000,
+                "profile": "catmull_rom_cubic/v1",
+            }
+        },
+    )
+    assert st == 200, res
+    assert res["result"]["sample_rate_out"] == 48000
+    assert (ws / "dsp" / "sketch-48k.wav").is_file()
+
+
+def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
+    server, ws = clasp_with_apps
+    st, ident, _ = _call(server, "/clasp/v1/providers/identify_audio", data={"arguments": {"path": "sketch.wav"}})
+    assert st == 200, ident
+    meta = ident["result"]
+    slice_len = meta["frames"] // 4
+    zones = [
+        {"id": f"zone-{i}", "source_id": "source", "start_frame": i * slice_len, "end_frame": (i + 1) * slice_len}
+        for i in range(4)
+    ]
+    bindings = [
+        {
+            "zone_id": f"zone-{i}",
+            "key": 36 + i,
+            "channel": 10,
+            "playback": "one_shot",
+            "choke_group": None,
+            "retrigger": "restart",
+            "velocity": "fixed",
+        }
+        for i in range(4)
+    ]
+    pattern = {
+        "length_qn": 4,
+        "tempo_bpm": 120,
+        "triggers": [
+            {"id": f"t-{i}", "zone_id": f"zone-{i}", "onset_qn": {"n": i, "d": 1}, "duration_qn": {"n": 1, "d": 4}, "velocity": 96}
+            for i in range(4)
+        ],
+    }
+
+    st, created, _ = _call(
+        server,
+        "/clasp/v1/providers/sample_material_create",
+        data={
+            "arguments": {
+                "store_root": "pad-store",
+                "request_id": "pk-create-1",
+                "sources": [{"id": "source", "path": "sketch.wav", "sha256": meta["sha256"]}],
+                "zones": zones,
+                "bindings": bindings,
+                "pattern": pattern,
+                "attribution": {"actor": "Producer"},
+            }
+        },
+    )
+    assert st == 200, created
+    mat_h = created["result"]["artifacts"]["material"]
+
+    st, queried, _ = _call(
+        server,
+        "/clasp/v1/providers/sample_material_query",
+        data={"arguments": {"material": mat_h, "store_root": "pad-store"}},
+    )
+    assert st == 200, queried
+    rev = queried["result"]["sample_material"]["revision_sha256"]
+
+    # Transform creates immutable child revision
+    st, shifted, _ = _call(
+        server,
+        "/clasp/v1/providers/sample_material_transform",
+        data={
+            "arguments": {
+                "material": mat_h,
+                "store_root": "pad-store",
+                "request_id": "pk-shift-1",
+                "expected_revision": rev,
+                "operations": [{"kind": "shift", "trigger_ids": ["t-0", "t-1"], "amount_qn": {"n": 1, "d": 4}}],
+                "attribution": {"actor": "Producer"},
+            }
+        },
+    )
+    assert st == 200, shifted
+    child_h = shifted["result"]["artifacts"]["material"]
+
+    # Export self-contained Drum Rack package
+    st, exp, _ = _call(
+        server,
+        "/clasp/v1/providers/playable_export",
+        data={
+            "arguments": {
+                "material": child_h,
+                "store_root": "pad-store",
+                "request_id": "pk-export-1",
+                "output_dir": "exports/kit-1",
+                "receiver_profile": {"kind": "ableton_drum_rack_manual", "host_version": "12.4.7"},
+            }
+        },
+    )
+    assert st == 200, exp
+    assert exp["result"]["coverage"]["native_playability"] == "unverified"
+    assert (ws / "exports" / "kit-1" / "media" / "zone-1.wav").is_file()
+
+    # Stream exported zone WAV via Clasp
+    st, zbytes, zhdrs = _call(server, "/clasp/v1/workspace/media/exports/kit-1/media/zone-1.wav")
+    assert st == 200 and len(zbytes) > 44 and zhdrs["Content-Type"] == "audio/wav"

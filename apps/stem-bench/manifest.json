@@ -1,0 +1,9 @@
+{
+  "schema": "pocket.clasp-app/v1",
+  "title": "Stem & DSP Workbench",
+  "description": "Carve zero-phase EQ and Mid/Side stems, run opt-in versioned resampling and pitch-preserving time-stretching, or preflight offline SAM Audio separation without touching originals.",
+  "entry": "index.html",
+  "version": "0.1.0",
+  "badge": "Official",
+  "domains": ["audio", "dsp"]
+}

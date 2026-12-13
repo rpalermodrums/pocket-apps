@@ -1,0 +1,267 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stem &amp; DSP Workbench — Pocket Studio</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./stem.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>Stem &amp; DSP Workbench</strong>
+        <span>Zero-Phase EQ · Opt-in DSP · Offline Stems</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/stem-bench/" aria-current="page">Stem &amp; DSP</a>
+      <a class="pk-nav-link" href="/apps/pad-kit/">Pad Slicer</a>
+      <a class="pk-nav-link" href="/apps/explorer/">Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="stem-header">
+      <div>
+        <p class="pk-eyebrow">Explicit Processing · Untouched Originals</p>
+        <h1>Stem &amp; DSP Workbench</h1>
+        <p class="pk-lead">
+          Every filter, sample-rate conversion and time-stretch is opt-in, versioned and written to
+          a brand-new file. Your original recording stays byte-for-byte untouched.
+        </p>
+      </div>
+      <div class="pk-row" id="dsp-readiness" aria-live="polite"></div>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <section class="pk-panel pk-stack">
+      <div class="stem-source-grid">
+        <label class="pk-field">
+          Workspace
+          <select id="workspace-select"></select>
+        </label>
+        <label class="pk-field">
+          Source recording (.wav / .flac)
+          <select id="source-select">
+            <option value="">Scanning workspace…</option>
+          </select>
+        </label>
+        <div class="stem-align-end">
+          <button type="button" id="refresh-btn" class="pk-btn pk-btn-secondary">Refresh</button>
+        </div>
+      </div>
+
+      <div id="source-meta" class="stem-meta-strip" hidden>
+        <div class="pk-row" id="source-pills"></div>
+        <audio id="source-audio" controls preload="metadata"></audio>
+      </div>
+    </section>
+
+    <section class="pk-section">
+      <div class="stem-tabs" role="tablist" aria-label="DSP operations">
+        <button type="button" class="stem-tab" role="tab" id="tab-eq" aria-selected="true" data-panel="panel-eq">1. Zero-Phase EQ &amp; Mid/Side</button>
+        <button type="button" class="stem-tab" role="tab" id="tab-dsp" aria-selected="false" data-panel="panel-dsp">2. Resample &amp; Pitch-Locked Warp</button>
+        <button type="button" class="stem-tab" role="tab" id="tab-sam" aria-selected="false" data-panel="panel-sam">3. Offline SAM Audio (Opt-in)</button>
+      </div>
+
+      <div id="panel-eq" class="pk-panel pk-stack stem-tabpanel" role="tabpanel" aria-labelledby="tab-eq">
+        <div class="pk-between">
+          <div>
+            <h2>Deterministic EQ &amp; Mid/Side Stem Carver</h2>
+            <p class="pk-muted">Runs purely on NumPy &amp; SciPy (<code>stem_extract_eq</code>) — zero ML models or binaries required.</p>
+          </div>
+          <div class="pk-row">
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="vocal">Center Vocal</button>
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="sub">Sub &amp; Kick</button>
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="tops">Tops &amp; Air</button>
+          </div>
+        </div>
+
+        <canvas id="eq-canvas" class="stem-canvas" height="140" aria-label="Approximate EQ filter curve preview"></canvas>
+
+        <div class="stem-param-grid">
+          <label class="pk-field">
+            High-pass cutoff (Hz)
+            <input type="number" id="eq-hpf" value="280" min="0" max="18000" step="10">
+          </label>
+          <label class="pk-field">
+            Low-pass cutoff (Hz)
+            <input type="number" id="eq-lpf" value="6500" min="80" max="22000" step="50">
+          </label>
+          <label class="pk-field">
+            Side attenuation (dB)
+            <input type="number" id="eq-side" value="-24" min="-60" max="0" step="1">
+          </label>
+          <label class="pk-field">
+            Presence bell (Hz)
+            <input type="number" id="eq-pres-hz" value="1800" min="200" max="12000" step="50">
+          </label>
+          <label class="pk-field">
+            Presence gain (dB)
+            <input type="number" id="eq-pres-gain" value="2.5" min="-18" max="18" step="0.5">
+          </label>
+          <label class="pk-field">
+            Target RMS (dBFS, blank = off)
+            <input type="number" id="eq-rms" value="-16" min="-40" max="-6" step="0.5">
+          </label>
+          <label class="pk-field">
+            Peak ceiling (dBFS)
+            <input type="number" id="eq-peak" value="-1.0" min="-12" max="-0.1" step="0.1">
+          </label>
+          <label class="pk-field">
+            Output WAV subtype
+            <select id="eq-subtype">
+              <option value="PCM_24" selected>PCM_24</option>
+              <option value="PCM_16">PCM_16</option>
+              <option value="DOUBLE">DOUBLE (float64)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="stem-output-row">
+          <label class="pk-field pk-grow">
+            New output filename (never overwrites)
+            <input type="text" id="eq-output" placeholder="stems/track-vocal-eq.wav">
+          </label>
+          <label class="stem-check">
+            <input type="checkbox" id="eq-zerophase" checked>
+            Zero-phase Butterworth (<code>sosfiltfilt</code>)
+          </label>
+          <button type="button" id="run-eq-btn" class="pk-btn">Extract Carved Stem</button>
+        </div>
+      </div>
+
+      <div id="panel-dsp" class="pk-panel pk-stack stem-tabpanel" role="tabpanel" aria-labelledby="tab-dsp" hidden>
+        <div class="stem-two-col">
+          <div class="pk-stack">
+            <div class="pk-between">
+              <h3>Explicit Resampling (<code>resample_audio</code>)</h3>
+              <span class="pk-pill pk-pill-measurement">versioned profile</span>
+            </div>
+            <p class="pk-muted">Convert sample rate explicitly without overwriting the source file.</p>
+            <div class="stem-mini-grid">
+              <label class="pk-field">
+                Target sample rate (Hz)
+                <select id="res-sr">
+                  <option value="48000" selected>48000 Hz</option>
+                  <option value="44100">44100 Hz</option>
+                  <option value="22050">22050 Hz</option>
+                  <option value="96000">96000 Hz</option>
+                </select>
+              </label>
+              <label class="pk-field">
+                Resampling profile
+                <select id="res-profile">
+                  <option value="catmull_rom_cubic/v1">catmull_rom_cubic/v1 (core, zero binaries)</option>
+                  <option value="libsoxr_28bit/v1">libsoxr_28bit/v1 (ffmpeg 28-bit sinc)</option>
+                </select>
+              </label>
+            </div>
+            <label class="pk-field">
+              New resampled WAV path
+              <input type="text" id="res-output" placeholder="dsp/track-48k.wav">
+            </label>
+            <div class="pk-row">
+              <button type="button" id="run-res-btn" class="pk-btn">Resample Audio</button>
+              <span class="pk-muted" id="res-status"></span>
+            </div>
+          </div>
+
+          <div class="pk-stack stem-divider-left">
+            <div class="pk-between">
+              <h3>Pitch-Preserving Warp (<code>warp_audio</code>)</h3>
+              <span class="pk-pill" id="warp-avail-pill">Checking…</span>
+            </div>
+            <p class="pk-muted">Stretch tempo with formant preservation via <code>librubberband_mixed_formant/v1</code>.</p>
+            <div class="stem-mini-grid">
+              <label class="pk-field">
+                Source BPM
+                <input type="number" id="warp-src-bpm" value="120" min="40" max="240" step="0.1">
+              </label>
+              <label class="pk-field">
+                Target BPM
+                <input type="number" id="warp-tgt-bpm" value="126" min="40" max="240" step="0.1">
+              </label>
+            </div>
+            <label class="pk-field">
+              New warped WAV path
+              <input type="text" id="warp-output" placeholder="dsp/track-126bpm.wav">
+            </label>
+            <div class="pk-row">
+              <button type="button" id="run-warp-btn" class="pk-btn">Warp Audio</button>
+              <span class="pk-muted" id="warp-status"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-sam" class="pk-panel pk-stack stem-tabpanel" role="tabpanel" aria-labelledby="tab-sam" hidden>
+        <div class="pk-between">
+          <div>
+            <h2>Isolated Offline SAM Audio Separation</h2>
+            <p class="pk-muted">
+              Runs strictly inside a user-configured local Python runtime &amp; checkpoint inside an
+              authorized workspace. Pocket never downloads weights automatically.
+            </p>
+          </div>
+          <span class="pk-pill pk-pill-hypothesis">isolated subprocess</span>
+        </div>
+
+        <div class="stem-param-grid">
+          <label class="pk-field">
+            Runner Python path (workspace-scoped)
+            <input type="text" id="sam-python" placeholder="sam-audio-env/bin/python">
+          </label>
+          <label class="pk-field">
+            Checkpoint directory (workspace-scoped)
+            <input type="text" id="sam-ckpt" placeholder="sam-audio-checkpoints/sam-audio-large">
+          </label>
+          <label class="pk-field">
+            Text prompt (e.g. vocals, drums, piano)
+            <input type="text" id="sam-prompt" value="vocals">
+          </label>
+          <label class="pk-field">
+            Fresh output directory
+            <input type="text" id="sam-outdir" placeholder="stems/sam-vocals">
+          </label>
+        </div>
+
+        <div class="pk-row">
+          <button type="button" id="sam-inspect-btn" class="pk-btn pk-btn-secondary">Run Preflight (stem_model_inspect)</button>
+          <button type="button" id="sam-run-btn" class="pk-btn">Separate Stem (stem_separate_sam)</button>
+          <label class="stem-check">
+            <input type="checkbox" id="sam-polish">
+            Opt-in <code>trim_and_polish</code> (preserves raw target/residual untouched)
+          </label>
+        </div>
+        <pre id="sam-output" hidden></pre>
+      </div>
+    </section>
+
+    <section class="pk-section pk-stack" aria-labelledby="outputs-heading">
+      <div class="pk-between">
+        <div>
+          <h2 id="outputs-heading">Session Derivatives &amp; A/B Audition</h2>
+          <p class="pk-muted">Audition any processed file alongside its untouched original. Browser playback never writes a verdict.</p>
+        </div>
+        <span class="pk-muted" id="outputs-count">0 outputs</span>
+      </div>
+
+      <div id="outputs-empty" class="pk-notice">
+        Run an EQ carve, resample or warp above to compare the new derivative side-by-side with the original source.
+      </div>
+      <div id="outputs-list" class="stem-outputs-grid"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ evidence storage flow through Clasp on `127.0.0.1`.
 |---|---|---|
 | [**AURAL Lens**](apps/aural-lens/) | Build, inspect and audition portable `.aural` recording stores: spectral bands, loudness, dropouts, tempo/groove hypotheses, cue candidates, chords and bar-by-bar edition diffs | `audio` |
 | [**Harmony & Voicing Bench**](apps/harmony-bench/) | Author rational-time chord progressions, compare all 4 deterministic voicing profiles on a pitch canvas, audition pure NumPy/SciPy reference audio and save attributed `pocket.practice-feedback/v2` human listening reports | `harmony`, `midi`, `practice` |
+| [**Stem & DSP Workbench**](apps/stem-bench/) | Carve zero-phase EQ & Mid/Side stems (`stem_extract_eq`), run opt-in versioned resampling (`catmull_rom_cubic/v1`, `libsoxr_28bit/v1`) and pitch-preserving warps (`librubberband_mixed_formant/v1`), or preflight offline SAM Audio separation | `audio`, `dsp` |
+| [**Sample Zone & Pad Slicer**](apps/pad-kit/) | Slice exact integer source-frame zones on a waveform, audition pads live via Web Audio, sketch a rational-time trigger pattern (`sample_material_*`), and export bit-exact Drum Rack packages (`playable_export`) | `sample`, `audio` |
 | [**Contract Explorer**](apps/explorer/) | Browse every installed Pocket provider by domain, inspect live Draft 2020-12 strict input schemas, run workspace-scoped test calls, inspect `pocket.error/v3` refusals and view the gateway audit log | `capability`, `artifact` |
 | [**Audio Identity Checker**](apps/audio-check/) | Minimal ~50-line starter template showing how to list workspace audio, hash exact bytes via `identify_audio` and stream local audio | `audio` |
 

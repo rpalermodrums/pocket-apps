@@ -1,0 +1,189 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sample Zone &amp; Pad Slicer — Pocket Studio</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./padkit.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>Sample Zone &amp; Pad Slicer</strong>
+        <span>Exact Source Frames · Pad Triggers · Playable Export</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/stem-bench/">Stem &amp; DSP</a>
+      <a class="pk-nav-link" href="/apps/pad-kit/" aria-current="page">Pad Slicer</a>
+      <a class="pk-nav-link" href="/apps/explorer/">Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="pad-header">
+      <div>
+        <p class="pk-eyebrow">Playable Sample Zones · Bit-Exact Slicing</p>
+        <h1>Sample Zone &amp; Pad Slicer</h1>
+        <p class="pk-lead">
+          Bind integer source frames <code>[start_frame, end_frame)</code> to MIDI pads without
+          normalizing or resampling the original recording, sketch a rational-time trigger pattern,
+          and export a self-contained Drum Rack package.
+        </p>
+      </div>
+      <div class="pk-row">
+        <span class="pk-pill pk-pill-measurement">exact source frames</span>
+        <span class="pk-pill pk-pill-authored">authored zones &amp; triggers</span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <section class="pk-panel pk-stack">
+      <div class="pad-source-grid">
+        <label class="pk-field">
+          Workspace
+          <select id="workspace-select"></select>
+        </label>
+        <label class="pk-field">
+          Source recording (.wav / .flac)
+          <select id="source-select">
+            <option value="">Scanning workspace…</option>
+          </select>
+        </label>
+        <label class="pk-field">
+          Artifact store folder
+          <input type="text" id="store-root" value="pad-kit-store">
+        </label>
+        <div class="pad-align-end">
+          <button type="button" id="refresh-btn" class="pk-btn pk-btn-secondary">Refresh</button>
+        </div>
+      </div>
+
+      <div class="pk-between">
+        <div class="pk-row" id="source-pills"></div>
+        <div class="pk-row">
+          <span class="pk-muted">Equal slice starter:</span>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="4">4 Pads</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="6">6 Pads</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="8">8 Pads</button>
+        </div>
+      </div>
+
+      <div class="pad-waveform-wrap">
+        <div class="pk-between">
+          <strong>Source Waveform &amp; Integer Frame Zones</strong>
+          <span class="mono pk-muted" id="wave-readout">Click waveform to set selected pad start frame (Shift+Click sets end frame)</span>
+        </div>
+        <canvas id="wave-canvas" class="pad-canvas" height="170" aria-label="Waveform with integer-frame sample zones"></canvas>
+      </div>
+    </section>
+
+    <section class="pk-section pad-two-col">
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <h2>1. Pad Bank (Click or Keys 1–8)</h2>
+          <span class="pk-muted">Browser Web Audio auditioning only</span>
+        </div>
+        <div id="pad-grid" class="pad-bank-grid"></div>
+      </div>
+
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <h2>Selected Zone Coordinates</h2>
+          <span class="pk-pill pk-pill-measurement" id="selected-zone-pill">zone-0</span>
+        </div>
+        <div class="pad-zone-form">
+          <label class="pk-field">
+            Start frame (integer)
+            <input type="number" id="zone-start" min="0" step="1">
+          </label>
+          <label class="pk-field">
+            End frame (integer)
+            <input type="number" id="zone-end" min="1" step="1">
+          </label>
+          <label class="pk-field">
+            MIDI key (Ch 10)
+            <input type="number" id="zone-key" min="0" max="127" step="1">
+          </label>
+          <label class="pk-field">
+            Playback mode
+            <select id="zone-playback">
+              <option value="one_shot">one_shot</option>
+              <option value="gated">gated</option>
+            </select>
+          </label>
+        </div>
+        <div class="pk-row">
+          <button type="button" id="audition-zone-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Audition Selected Pad</button>
+          <span class="pk-muted mono" id="zone-duration"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pk-section pk-panel pk-stack">
+      <div class="pk-between">
+        <div>
+          <h2>2. Rational-Time Trigger Pattern (1 Bar · 16th Grid)</h2>
+          <p class="pk-muted">Every step encodes an exact reduced fraction <code>onset_qn = {n, d}</code> inside <code>length_qn = 4</code>.</p>
+        </div>
+        <div class="pk-row">
+          <label class="pad-inline-field">
+            BPM
+            <input type="number" id="pattern-bpm" class="pk-input pad-bpm-input" value="120" min="40" max="240" step="1">
+          </label>
+          <button type="button" id="play-pattern-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Audition Pattern</button>
+          <button type="button" id="clear-pattern-btn" class="pk-btn pk-btn-ghost pk-btn-sm">Clear Steps</button>
+        </div>
+      </div>
+
+      <div id="seq-grid" class="pad-seq-grid" role="group" aria-label="16-step trigger pattern"></div>
+    </section>
+
+    <section class="pk-section pad-two-col">
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <h2>3. Save Revision &amp; Export Package</h2>
+          <span class="pk-pill pk-pill-authored">immutable store</span>
+        </div>
+
+        <div class="pad-export-grid">
+          <label class="pk-field">
+            Author name
+            <input type="text" id="author-name" value="Producer">
+          </label>
+          <label class="pk-field">
+            Fresh export folder (never overwrites)
+            <input type="text" id="export-dir" value="exports/pad-kit-1">
+          </label>
+        </div>
+
+        <div class="pk-row">
+          <button type="button" id="save-mat-btn" class="pk-btn">Save Sample Material Revision</button>
+          <button type="button" id="shift-btn" class="pk-btn pk-btn-secondary" disabled>Shift Pattern +1/16 QN</button>
+          <button type="button" id="export-btn" class="pk-btn pk-btn-secondary" disabled>Export Drum Rack Package</button>
+        </div>
+        <p class="pk-muted" id="action-status">Save a sample material revision to enable transforms and Drum Rack export.</p>
+      </div>
+
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <h3>Revision Lineage &amp; Export Manifest</h3>
+          <span class="pk-pill pk-pill-warn" id="native-badge">native_playability: unverified</span>
+        </div>
+        <dl class="pk-dl" id="lineage-dl"></dl>
+        <div id="exported-zones" class="pad-exported-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
