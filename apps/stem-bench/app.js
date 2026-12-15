@@ -512,12 +512,49 @@ function drawEqCurve() {
 }
 
 /* Synchronized A/B Audition Deck */
+function getEffectiveABWindowSec() {
+  if (!state.sourceMeta) {
+    return { startSec: 0, endSec: 0, bStartSec: 0, bRateRatio: 1 };
+  }
+  const sr = state.sourceMeta.sample_rate || 44100;
+  const totalSec = state.sourceMeta.frames / sr;
+  let startSec = state.rangeStart / sr;
+  let endSec = state.rangeEnd / sr;
+  let bStartSec = 0;
+  let bRateRatio = 1;
+
+  if (state.activeBBuffer && state.activeBItem) {
+    const item = state.activeBItem;
+    const tempoScale = Number(item.tempoScale) > 0 ? Number(item.tempoScale) : 1;
+    bRateRatio = 1 / tempoScale;
+    bStartSec = Number(item.cropStartSec) || 0;
+    if (item.boundedCrop) {
+      const eps = 1 / sr;
+      const bSpanSourceSec = state.activeBBuffer.duration * tempoScale;
+      const bEndSec = Math.min(
+        totalSec,
+        Number.isFinite(item.cropEndSec) ? Number(item.cropEndSec) : bStartSec + bSpanSourceSec,
+      );
+      const ovStart = Math.max(startSec, bStartSec);
+      const ovEnd = Math.min(endSec, bEndSec);
+      if (ovEnd - ovStart >= eps) {
+        startSec = ovStart;
+        endSec = ovEnd;
+      } else {
+        startSec = bStartSec;
+        endSec = Math.min(totalSec, Math.max(bStartSec + eps, bEndSec));
+      }
+    }
+  }
+  return { startSec, endSec, bStartSec, bRateRatio };
+}
+
 function currentPlayheadSec() {
   if (!state.sourceMeta) return 0;
   const sr = state.sourceMeta.sample_rate || 44100;
-  const startSec = state.rangeStart / sr;
-  const endSec = state.rangeEnd / sr;
-  const span = Math.max(0.05, endSec - startSec);
+  const eps = 1 / sr;
+  const { startSec, endSec } = getEffectiveABWindowSec();
+  const span = Math.max(eps, endSec - startSec);
   if (!state.playing || !state.audioCtx) {
     return Math.min(endSec, Math.max(startSec, state.playOffsetSec));
   }
@@ -577,12 +614,11 @@ function startAB(fromSec = null) {
   if (!ctx || !state.sourceBuffer || !state.sourceMeta) return;
   stopAB();
   const sr = state.sourceMeta.sample_rate || 44100;
-  const startSec = state.rangeStart / sr;
-  const endSec = state.rangeEnd / sr;
-  const span = Math.max(0.05, endSec - startSec);
-  const offset = fromSec !== null
-    ? Math.max(startSec, Math.min(endSec - 0.01, fromSec))
-    : Math.max(startSec, Math.min(endSec - 0.01, state.playOffsetSec || startSec));
+  const eps = 1 / sr;
+  const { startSec, endSec, bStartSec, bRateRatio } = getEffectiveABWindowSec();
+  const maxStart = Math.max(startSec, endSec - eps);
+  const candidateSec = fromSec !== null ? fromSec : (state.playOffsetSec ?? startSec);
+  const offset = Math.max(startSec, Math.min(maxStart, candidateSec));
 
   const loop = els.abLoop.checked;
   const gainA = ctx.createGain();
@@ -606,19 +642,23 @@ function startAB(fromSec = null) {
     gainB.connect(ctx.destination);
     srcB = ctx.createBufferSource();
     srcB.buffer = state.activeBBuffer;
+    srcB.playbackRate.value = bRateRatio;
     srcB.loop = loop;
-    // If B was extracted from a crop [rangeStart, rangeEnd), align B offset relative to crop start!
-    const bCropStart = state.activeBItem && state.activeBItem.cropStartSec ? state.activeBItem.cropStartSec : 0;
-    const bOffset = Math.max(0, Math.min(Math.max(0, state.activeBBuffer.duration - 0.01), offset - bCropStart));
+    // Both A and B are locked to the intersection with B's valid source interval [bStartSec, bEndSec]
+    const bDur = state.activeBBuffer.duration;
+    const bEps = 1 / (state.activeBBuffer.sampleRate || sr);
+    const bLoopStart = Math.max(0, Math.min(Math.max(0, bDur - bEps), (startSec - bStartSec) * bRateRatio));
+    const bLoopEnd = Math.min(bDur, Math.max(bLoopStart + bEps, (endSec - bStartSec) * bRateRatio));
+    const bOffset = Math.max(bLoopStart, Math.min(Math.max(bLoopStart, bLoopEnd - bEps), (offset - bStartSec) * bRateRatio));
     if (loop) {
-      srcB.loopStart = Math.max(0, startSec - bCropStart);
-      srcB.loopEnd = Math.min(state.activeBBuffer.duration, Math.max(0.05, endSec - bCropStart));
+      srcB.loopStart = bLoopStart;
+      srcB.loopEnd = bLoopEnd;
     }
     srcB.connect(gainB);
-    srcB.start(0, bOffset, loop ? undefined : Math.max(0.02, state.activeBBuffer.duration - bOffset));
+    srcB.start(0, bOffset, loop ? undefined : Math.max(bEps, bLoopEnd - bOffset));
   }
 
-  srcA.start(0, offset, loop ? undefined : Math.max(0.02, endSec - offset));
+  srcA.start(0, offset, loop ? undefined : Math.max(eps, endSec - offset));
   srcA.onended = () => {
     if (state.nodeA === srcA && !loop) stopAB();
   };
@@ -938,12 +978,18 @@ async function runEqCarve() {
     const rec = await clasp.call("stem_extract_eq", args, { workspace: state.workspace });
     const m = rec.measurements || {};
     const sr = state.sourceMeta.sample_rate || 44100;
+    const actualStartFrame = Number.isFinite(rec.start_frame) ? Number(rec.start_frame) : (args.start_frame || 0);
+    const actualEndFrame = Number.isFinite(rec.end_frame) ? Number(rec.end_frame) : (args.end_frame ?? state.sourceMeta.frames);
+    const isBounded = !full || actualStartFrame > 0 || actualEndFrame < state.sourceMeta.frames;
     const item = {
       label: outputPath,
       outputPath,
       profile: "stem_extract_eq",
-      cropStartSec: full ? 0 : state.rangeStart / sr,
-      summary: `span [${args.start_frame}, ${args.end_frame ?? state.sourceMeta.frames}) · peak ${Number(m.peak_dbfs ?? 0).toFixed(2)} dBFS · RMS ${Number(m.rms_dbfs ?? 0).toFixed(2)} dBFS · corr ${Number(m.stereo_correlation ?? 0).toFixed(2)}`,
+      boundedCrop: isBounded,
+      cropStartSec: isBounded ? actualStartFrame / sr : 0,
+      cropEndSec: isBounded ? actualEndFrame / sr : null,
+      tempoScale: 1,
+      summary: `span [${actualStartFrame}, ${actualEndFrame}) · peak ${Number(m.peak_dbfs ?? 0).toFixed(2)} dBFS · RMS ${Number(m.rms_dbfs ?? 0).toFixed(2)} dBFS · corr ${Number(m.stereo_correlation ?? 0).toFixed(2)}`,
       audit: null,
     };
     state.outputs.unshift(item);
@@ -1019,7 +1065,9 @@ async function runWarp() {
       label: outputPath,
       outputPath,
       profile: "librubberband_mixed_formant/v1",
+      boundedCrop: false,
       cropStartSec: 0,
+      tempoScale: targetBpm / srcBpm,
       summary: `${srcBpm} → ${targetBpm} BPM (ratio ${Number(rec.tempo_ratio ?? targetBpm / srcBpm).toFixed(3)})`,
       audit: null,
     };
@@ -1064,11 +1112,17 @@ async function runPreRollSliceWarp() {
       },
       { workspace: state.workspace },
     );
+    const preBeats = Number(rec.pre_roll_beats ?? prefPre) || 0;
+    const sliceSourceStartSec = Math.max(0, startSec - preBeats * (60 / srcBpm));
+    const sliceSourceEndSec = startSec + durationBeats * (60 / srcBpm);
     const item = {
       label: outputPath,
       outputPath,
       profile: "warp_slice_preroll",
-      cropStartSec: startSec,
+      boundedCrop: true,
+      cropStartSec: sliceSourceStartSec,
+      cropEndSec: sliceSourceEndSec,
+      tempoScale: playBpm / srcBpm,
       summary: `@ ${startSec.toFixed(2)}s · ${durationBeats} beats · ${srcBpm} → ${playBpm} BPM · pre-roll ${rec.pre_roll_beats ?? prefPre} beats`,
       audit: null,
     };

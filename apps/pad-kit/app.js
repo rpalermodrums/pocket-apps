@@ -340,7 +340,8 @@ function splitSelectedZone() {
   if (mid <= z.start_frame || mid >= z.end_frame) return;
   const origEnd = z.end_frame;
   z.end_frame = mid;
-  state.zones.splice(state.selectedZoneIdx + 1, 0, {
+  const insertIdx = state.selectedZoneIdx + 1;
+  state.zones.splice(insertIdx, 0, {
     id: `zone-${state.nextZoneNum++}`,
     start_frame: mid,
     end_frame: origEnd,
@@ -349,6 +350,13 @@ function splitSelectedZone() {
     choke_group: z.choke_group,
     velocity: z.velocity,
   });
+  const nextSteps = new Map();
+  for (const [k, vel] of state.steps.entries()) {
+    const [zi, si] = k.split(":").map(Number);
+    if (zi < insertIdx) nextSteps.set(k, vel);
+    else nextSteps.set(`${zi + 1}:${si}`, vel);
+  }
+  state.steps = nextSteps;
   renderAll();
 }
 
@@ -813,16 +821,77 @@ function buildPatternPayload() {
   return { length_qn: 4, tempo_bpm: bpm, triggers };
 }
 
-function syncStepsFromMaterialRecord(rec) {
+function syncMaterialRecordToState(rec) {
+  const recZones = Array.isArray(rec.zones) ? rec.zones : [];
+  const recBindings = Array.isArray(rec.bindings) ? rec.bindings : [];
+  if (recZones.length > 0) {
+    const bindingByZoneId = new Map(recBindings.map((b) => [b.zone_id, b]));
+    let maxZoneNum = state.nextZoneNum;
+    state.zones = recZones.map((z, idx) => {
+      const b = bindingByZoneId.get(z.id) || {};
+      const m = /^zone-(\d+)$/.exec(String(z.id || ""));
+      if (m) maxZoneNum = Math.max(maxZoneNum, Number(m[1]) + 1);
+      return {
+        id: z.id || `zone-${idx}`,
+        start_frame: Number(z.start_frame) || 0,
+        end_frame: Number(z.end_frame) || 0,
+        key: Number.isFinite(Number(b.key)) ? Number(b.key) : 36 + idx,
+        playback: b.playback || "one_shot",
+        choke_group: b.choke_group ?? null,
+        velocity: b.velocity || "dynamic",
+      };
+    });
+    state.nextZoneNum = Math.max(maxZoneNum, state.zones.length);
+    state.selectedZoneIdx = Math.max(0, Math.min(state.zones.length - 1, state.selectedZoneIdx));
+  }
+
   const pat = rec.pattern || {};
   const triggers = pat.triggers || [];
+  if (Number.isFinite(Number(pat.tempo_bpm)) && Number(pat.tempo_bpm) > 0) {
+    els.patternBpm.value = String(Math.max(40, Math.min(240, Math.round(Number(pat.tempo_bpm)))));
+  }
+
+  // Infer triplet (12) vs 16th (16) subdivision and swing denominator from stored rational triggers
+  const isTriplet = triggers.some((t) => {
+    const durD = t.duration_qn && typeof t.duration_qn === "object" ? Number(t.duration_qn.d) : 0;
+    const onD = t.onset_qn && typeof t.onset_qn === "object" ? Number(t.onset_qn.d) : 0;
+    return durD === 6 || (onD > 0 && onD % 3 === 0 && durD !== 8);
+  });
+  const targetSubdiv = isTriplet ? 12 : 16;
+  if (state.subdiv !== targetSubdiv) {
+    state.subdiv = targetSubdiv;
+    for (const b of document.querySelectorAll("[data-subdiv]")) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.subdiv) === targetSubdiv));
+    }
+  }
+
+  let inferredSwing = "0";
+  if (targetSubdiv === 16) {
+    for (const t of triggers) {
+      const onsetVal = typeof t.onset_qn === "number" ? t.onset_qn : (t.onset_qn.n / t.onset_qn.d);
+      const baseStep = Math.floor(onsetVal * 4 + 1e-6);
+      const rem = onsetVal - baseStep * 0.25;
+      if (baseStep % 2 === 1 && rem > 0.01) {
+        const denom = Math.round(1 / rem);
+        if (denom === 12 || denom === 24) {
+          inferredSwing = String(denom);
+          break;
+        }
+      }
+    }
+  }
+  els.patternSwing.value = inferredSwing;
+
   const zoneIdxById = new Map(state.zones.map((z, idx) => [z.id, idx]));
   state.steps.clear();
   for (const t of triggers) {
     const zIdx = zoneIdxById.get(t.zone_id);
     if (zIdx === undefined) continue;
     const onsetVal = typeof t.onset_qn === "number" ? t.onset_qn : (t.onset_qn.n / t.onset_qn.d);
-    const stepIdx = Math.max(0, Math.min(state.subdiv - 1, Math.round((onsetVal / 4) * state.subdiv)));
+    const rawStep = state.subdiv === 16
+      ? Math.floor(onsetVal * 4 + 1e-6)
+      : Math.round((onsetVal / 4) * state.subdiv);
+    const stepIdx = Math.max(0, Math.min(state.subdiv - 1, rawStep));
     const vel = t.velocity >= 110 ? 120 : t.velocity <= 72 ? 60 : 96;
     state.steps.set(`${zIdx}:${stepIdx}`, vel);
   }
@@ -850,7 +919,7 @@ async function recordRevisionAndSync(handle, opLabel) {
       triggerCount: triggers.length,
     });
   }
-  syncStepsFromMaterialRecord(rec);
+  syncMaterialRecordToState(rec);
   setRevisionControlsEnabled(true);
   renderAll();
   return rec;
