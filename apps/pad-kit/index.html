@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sample Zone &amp; Pad Slicer — Pocket Studio</title>
+  <link rel="icon" href="/pip.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./pocket-ui.css">
   <link rel="stylesheet" href="./padkit.css">
 </head>
@@ -14,7 +15,7 @@
       <img src="/pip.svg" alt="Pip the Pocket field mouse">
       <div class="pk-topbar-title">
         <strong>Sample Zone &amp; Pad Slicer</strong>
-        <span>Exact Source Frames · Pad Triggers · Playable Export</span>
+        <span>Transient Slicing · Choke Groups · Revision Studio</span>
       </div>
     </a>
     <nav class="pk-topbar-nav" aria-label="Pocket apps">
@@ -33,13 +34,14 @@
         <p class="pk-eyebrow">Playable Sample Zones · Bit-Exact Slicing</p>
         <h1>Sample Zone &amp; Pad Slicer</h1>
         <p class="pk-lead">
-          Bind integer source frames <code>[start_frame, end_frame)</code> to MIDI pads without
-          normalizing or resampling the original recording, sketch a rational-time trigger pattern,
-          and export a self-contained Drum Rack package.
+          Zoom into waveforms, drag exact integer frame bounds <code>[start_frame, end_frame)</code>,
+          overlay opt-in transient hypotheses, assign choke groups, program rational-time grooves with
+          velocity dynamics, and manage immutable revisions &amp; Drum Rack exports.
         </p>
       </div>
       <div class="pk-row">
         <span class="pk-pill pk-pill-measurement">exact source frames</span>
+        <span class="pk-pill pk-pill-hypothesis">attack hypotheses</span>
         <span class="pk-pill pk-pill-authored">authored zones &amp; triggers</span>
       </div>
     </section>
@@ -53,7 +55,7 @@
           <select id="workspace-select"></select>
         </label>
         <label class="pk-field">
-          Source recording (.wav / .flac)
+          Source recording (.wav)
           <select id="source-select">
             <option value="">Scanning workspace…</option>
           </select>
@@ -70,34 +72,63 @@
       <div class="pk-between">
         <div class="pk-row" id="source-pills"></div>
         <div class="pk-row">
-          <span class="pk-muted">Equal slice starter:</span>
-          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="4">4 Pads</button>
-          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="6">6 Pads</button>
-          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="8">8 Pads</button>
+          <span class="pk-muted">Equal slice:</span>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="4">4</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="6">6</button>
+          <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-slice-count="8">8</button>
+          <button type="button" id="add-zone-btn" class="pk-btn pk-btn-secondary pk-btn-sm">+ Add Pad</button>
+          <button type="button" id="split-zone-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Split Selected</button>
+          <button type="button" id="delete-zone-btn" class="pk-btn pk-btn-ghost pk-btn-sm">Delete Pad</button>
         </div>
       </div>
 
       <div class="pad-waveform-wrap">
         <div class="pk-between">
-          <strong>Source Waveform &amp; Integer Frame Zones</strong>
-          <span class="mono pk-muted" id="wave-readout">Click waveform to set selected pad start frame (Shift+Click sets end frame)</span>
+          <div class="pk-row">
+            <strong>Zoomable Waveform &amp; Drag Handles</strong>
+            <div class="pk-seg-group" role="group" aria-label="Waveform zoom">
+              <button type="button" class="pk-seg-btn" data-wave-zoom="1" aria-pressed="true">1×</button>
+              <button type="button" class="pk-seg-btn" data-wave-zoom="2" aria-pressed="false">2×</button>
+              <button type="button" class="pk-seg-btn" data-wave-zoom="4" aria-pressed="false">4×</button>
+              <button type="button" class="pk-seg-btn" data-wave-zoom="8" aria-pressed="false">8×</button>
+            </div>
+            <div class="pk-seg-group" role="group" aria-label="Waveform pan">
+              <button type="button" id="wave-pan-left" class="pk-seg-btn" disabled>◀ Pan</button>
+              <button type="button" id="wave-pan-right" class="pk-seg-btn" disabled>Pan ▶</button>
+            </div>
+          </div>
+          <span class="mono pk-muted" id="wave-readout">Drag zone edges to resize · Click zone to select &amp; audition</span>
         </div>
-        <canvas id="wave-canvas" class="pad-canvas" height="170" aria-label="Waveform with integer-frame sample zones"></canvas>
+
+        <canvas id="wave-canvas" class="pad-canvas" height="190" aria-label="Zoomable waveform with draggable integer-frame sample zones and onset hypotheses"></canvas>
+
+        <div class="pad-onset-bar">
+          <div class="pk-row">
+            <button type="button" id="detect-attacks-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Detect Attack Hypotheses (audio_hypotheses)</button>
+            <label class="pad-inline-field" id="onset-thresh-wrap" hidden>
+              Min strength
+              <input type="range" id="onset-thresh" min="0.05" max="0.85" step="0.05" value="0.25">
+              <span class="mono" id="onset-thresh-val">0.25</span>
+            </label>
+            <button type="button" id="propose-zones-btn" class="pk-btn pk-btn-sm" hidden>Propose Zones from Attacks</button>
+          </div>
+          <span class="pk-muted" id="onset-status">Optional: detect deterministic attack coordinates as inspectable hypotheses before authoring zones.</span>
+        </div>
       </div>
     </section>
 
     <section class="pk-section pad-two-col">
       <div class="pk-panel pk-stack">
         <div class="pk-between">
-          <h2>1. Pad Bank (Click or Keys 1–8)</h2>
-          <span class="pk-muted">Browser Web Audio auditioning only</span>
+          <h2>1. Pad Bank (Keys 1–8, Q–I · Space = Loop)</h2>
+          <span class="pk-muted">Choke groups active live</span>
         </div>
         <div id="pad-grid" class="pad-bank-grid"></div>
       </div>
 
       <div class="pk-panel pk-stack">
         <div class="pk-between">
-          <h2>Selected Zone Coordinates</h2>
+          <h2>Selected Zone &amp; Binding</h2>
           <span class="pk-pill pk-pill-measurement" id="selected-zone-pill">zone-0</span>
         </div>
         <div class="pad-zone-form">
@@ -120,6 +151,23 @@
               <option value="gated">gated</option>
             </select>
           </label>
+          <label class="pk-field">
+            Choke group (1–16 or none)
+            <select id="zone-choke">
+              <option value="">None (polyphonic)</option>
+              <option value="1">Group 1 (e.g. Hats)</option>
+              <option value="2">Group 2 (e.g. Chops)</option>
+              <option value="3">Group 3</option>
+              <option value="4">Group 4</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            Velocity response
+            <select id="zone-velocity">
+              <option value="fixed" selected>fixed (Ableton Drum Rack compatible)</option>
+              <option value="linear">linear (non-Ableton receivers)</option>
+            </select>
+          </label>
         </div>
         <div class="pk-row">
           <button type="button" id="audition-zone-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Audition Selected Pad</button>
@@ -131,26 +179,38 @@
     <section class="pk-section pk-panel pk-stack">
       <div class="pk-between">
         <div>
-          <h2>2. Rational-Time Trigger Pattern (1 Bar · 16th Grid)</h2>
-          <p class="pk-muted">Every step encodes an exact reduced fraction <code>onset_qn = {n, d}</code> inside <code>length_qn = 4</code>.</p>
+          <h2>2. Rational-Time Trigger Pattern (Exact Fractions)</h2>
+          <p class="pk-muted">Click any step to cycle velocity: <strong>Off → Normal (96) → Accent (120) → Ghost (60)</strong>. Encodes exact reduced <code>onset_qn = {n, d}</code>.</p>
         </div>
         <div class="pk-row">
+          <div class="pk-seg-group" role="group" aria-label="Grid subdivision">
+            <button type="button" class="pk-seg-btn" data-subdiv="16" aria-pressed="true">16th (16)</button>
+            <button type="button" class="pk-seg-btn" data-subdiv="12" aria-pressed="false">Triplet (12)</button>
+          </div>
+          <label class="pad-inline-field">
+            Swing
+            <select id="pattern-swing" class="pk-select">
+              <option value="0" selected>Straight (0)</option>
+              <option value="24">MPC (+1/24 QN)</option>
+              <option value="12">Hard (+1/12 QN)</option>
+            </select>
+          </label>
           <label class="pad-inline-field">
             BPM
             <input type="number" id="pattern-bpm" class="pk-input pad-bpm-input" value="120" min="40" max="240" step="1">
           </label>
-          <button type="button" id="play-pattern-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Audition Pattern</button>
-          <button type="button" id="clear-pattern-btn" class="pk-btn pk-btn-ghost pk-btn-sm">Clear Steps</button>
+          <button type="button" id="play-pattern-btn" class="pk-btn pk-btn-sm">▶ Play Loop</button>
+          <button type="button" id="clear-pattern-btn" class="pk-btn pk-btn-ghost pk-btn-sm">Clear</button>
         </div>
       </div>
 
-      <div id="seq-grid" class="pad-seq-grid" role="group" aria-label="16-step trigger pattern"></div>
+      <div id="seq-grid" class="pad-seq-grid" role="group" aria-label="Rational-time trigger pattern"></div>
     </section>
 
     <section class="pk-section pad-two-col">
       <div class="pk-panel pk-stack">
         <div class="pk-between">
-          <h2>3. Save Revision &amp; Export Package</h2>
+          <h2>3. Revision Studio &amp; Transforms</h2>
           <span class="pk-pill pk-pill-authored">immutable store</span>
         </div>
 
@@ -166,19 +226,36 @@
         </div>
 
         <div class="pk-row">
-          <button type="button" id="save-mat-btn" class="pk-btn">Save Sample Material Revision</button>
-          <button type="button" id="shift-btn" class="pk-btn pk-btn-secondary" disabled>Shift Pattern +1/16 QN</button>
+          <button type="button" id="save-mat-btn" class="pk-btn">Save New Material</button>
+          <button type="button" id="replace-pat-btn" class="pk-btn pk-btn-secondary" disabled>Update Pattern Revision</button>
           <button type="button" id="export-btn" class="pk-btn pk-btn-secondary" disabled>Export Drum Rack Package</button>
         </div>
-        <p class="pk-muted" id="action-status">Save a sample material revision to enable transforms and Drum Rack export.</p>
+
+        <div class="pad-transform-box pk-stack">
+          <strong class="pad-sublabel">Targeted Transforms (<code>sample_material_transform</code>)</strong>
+          <div class="pk-row">
+            <button type="button" id="shift-btn" class="pk-btn pk-btn-secondary pk-btn-sm" disabled>Shift All +1/16 QN</button>
+            <button type="button" id="dup-btn" class="pk-btn pk-btn-secondary pk-btn-sm" disabled>Duplicate Selected Pad +1/8 QN</button>
+            <button type="button" id="reassign-btn" class="pk-btn pk-btn-secondary pk-btn-sm" disabled>Reassign Selected → Next Pad</button>
+            <button type="button" id="del-trig-btn" class="pk-btn pk-btn-ghost pk-btn-sm" disabled>Delete Selected Triggers</button>
+          </div>
+        </div>
+
+        <p class="pk-muted pk-no-margin" id="action-status">Save a sample material revision to enable pattern updates, transforms and Drum Rack export.</p>
+
+        <div id="history-wrap" class="pk-stack" hidden>
+          <strong class="pad-sublabel">Session Revision Lineage (Click to inspect &amp; load)</strong>
+          <div id="history-list" class="pad-history-list"></div>
+        </div>
       </div>
 
       <div class="pk-panel pk-stack">
         <div class="pk-between">
-          <h3>Revision Lineage &amp; Export Manifest</h3>
+          <h3>Active Revision &amp; Export Manifest</h3>
           <span class="pk-pill pk-pill-warn" id="native-badge">native_playability: unverified</span>
         </div>
         <dl class="pk-dl" id="lineage-dl"></dl>
+        <div id="export-manifest" hidden></div>
         <div id="exported-zones" class="pad-exported-list"></div>
       </div>
     </section>

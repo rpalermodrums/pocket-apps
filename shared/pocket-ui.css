@@ -504,3 +504,123 @@ audio {
 
 .pk-grow { flex: 1 1 0; min-width: 0; }
 .pk-no-margin { margin: 0; }
+
+/* Studio progress/meter bars (CSP-safe without inline styles) */
+progress.pk-meter {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+progress.pk-meter::-webkit-progress-bar {
+  background: var(--surface-alt);
+}
+
+progress.pk-meter::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+progress.pk-meter::-moz-progress-bar {
+  background: var(--accent);
+}
+
+progress.pk-meter-measurement::-webkit-progress-value {
+  background: var(--ev-measurement);
+}
+
+progress.pk-meter-measurement::-moz-progress-bar {
+  background: var(--ev-measurement);
+}
+
+progress.pk-meter-hypothesis::-webkit-progress-value {
+  background: var(--ev-hypothesis);
+}
+
+progress.pk-meter-hypothesis::-moz-progress-bar {
+  background: var(--ev-hypothesis);
+}
+
+progress.pk-meter-clay::-webkit-progress-value {
+  background: var(--clay);
+}
+
+progress.pk-meter-clay::-moz-progress-bar {
+  background: var(--clay);
+}
+
+/* Compact segmented controls & metric chips */
+.pk-seg-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+
+.pk-seg-btn {
+  padding: 5px 10px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.8rem/1.2 inherit;
+  cursor: pointer;
+}
+
+.pk-seg-btn:last-child {
+  border-right: 0;
+}
+
+.pk-seg-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.pk-seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pk-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.pk-stat-tile {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pk-stat-tile .pk-stat-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.pk-stat-tile .pk-stat-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.pk-delta-pos,
+.pk-stat-tile .pk-stat-val.pk-delta-pos { color: var(--ev-measurement); }
+.pk-delta-neg,
+.pk-stat-tile .pk-stat-val.pk-delta-neg { color: var(--clay); }
+.pk-table-row-interactive { cursor: pointer; }
+.pk-table-row-interactive:hover { background: var(--surface-alt); }
+.pk-table-row-interactive[aria-selected="true"] { background: var(--accent-soft); }
