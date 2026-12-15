@@ -529,6 +529,7 @@ function getEffectiveABWindowSec() {
     bRateRatio = 1 / tempoScale;
     bStartSec = Number(item.cropStartSec) || 0;
     if (item.boundedCrop) {
+      const eps = 1 / sr;
       const bSpanSourceSec = state.activeBBuffer.duration * tempoScale;
       const bEndSec = Math.min(
         totalSec,
@@ -536,12 +537,12 @@ function getEffectiveABWindowSec() {
       );
       const ovStart = Math.max(startSec, bStartSec);
       const ovEnd = Math.min(endSec, bEndSec);
-      if (ovEnd - ovStart >= 0.05) {
+      if (ovEnd - ovStart >= eps) {
         startSec = ovStart;
         endSec = ovEnd;
       } else {
         startSec = bStartSec;
-        endSec = Math.max(bStartSec + 0.05, bEndSec);
+        endSec = Math.min(totalSec, Math.max(bStartSec + eps, bEndSec));
       }
     }
   }
@@ -550,8 +551,10 @@ function getEffectiveABWindowSec() {
 
 function currentPlayheadSec() {
   if (!state.sourceMeta) return 0;
+  const sr = state.sourceMeta.sample_rate || 44100;
+  const eps = 1 / sr;
   const { startSec, endSec } = getEffectiveABWindowSec();
-  const span = Math.max(0.05, endSec - startSec);
+  const span = Math.max(eps, endSec - startSec);
   if (!state.playing || !state.audioCtx) {
     return Math.min(endSec, Math.max(startSec, state.playOffsetSec));
   }
@@ -610,10 +613,12 @@ function startAB(fromSec = null) {
   const ctx = ensureAudioContext();
   if (!ctx || !state.sourceBuffer || !state.sourceMeta) return;
   stopAB();
+  const sr = state.sourceMeta.sample_rate || 44100;
+  const eps = 1 / sr;
   const { startSec, endSec, bStartSec, bRateRatio } = getEffectiveABWindowSec();
-  const offset = fromSec !== null
-    ? Math.max(startSec, Math.min(endSec - 0.01, fromSec))
-    : Math.max(startSec, Math.min(endSec - 0.01, state.playOffsetSec || startSec));
+  const maxStart = Math.max(startSec, endSec - eps);
+  const candidateSec = fromSec !== null ? fromSec : (state.playOffsetSec ?? startSec);
+  const offset = Math.max(startSec, Math.min(maxStart, candidateSec));
 
   const loop = els.abLoop.checked;
   const gainA = ctx.createGain();
@@ -641,18 +646,19 @@ function startAB(fromSec = null) {
     srcB.loop = loop;
     // Both A and B are locked to the intersection with B's valid source interval [bStartSec, bEndSec]
     const bDur = state.activeBBuffer.duration;
-    const bOffset = Math.max(0, Math.min(Math.max(0, bDur - 0.01), (offset - bStartSec) * bRateRatio));
-    const bLoopStart = Math.max(0, Math.min(Math.max(0, bDur - 0.02), (startSec - bStartSec) * bRateRatio));
-    const bLoopEnd = Math.min(bDur, Math.max(bLoopStart + 0.02, (endSec - bStartSec) * bRateRatio));
+    const bEps = 1 / (state.activeBBuffer.sampleRate || sr);
+    const bLoopStart = Math.max(0, Math.min(Math.max(0, bDur - bEps), (startSec - bStartSec) * bRateRatio));
+    const bLoopEnd = Math.min(bDur, Math.max(bLoopStart + bEps, (endSec - bStartSec) * bRateRatio));
+    const bOffset = Math.max(bLoopStart, Math.min(Math.max(bLoopStart, bLoopEnd - bEps), (offset - bStartSec) * bRateRatio));
     if (loop) {
       srcB.loopStart = bLoopStart;
       srcB.loopEnd = bLoopEnd;
     }
     srcB.connect(gainB);
-    srcB.start(0, bOffset, loop ? undefined : Math.max(0.02, bLoopEnd - bOffset));
+    srcB.start(0, bOffset, loop ? undefined : Math.max(bEps, bLoopEnd - bOffset));
   }
 
-  srcA.start(0, offset, loop ? undefined : Math.max(0.02, endSec - offset));
+  srcA.start(0, offset, loop ? undefined : Math.max(eps, endSec - offset));
   srcA.onended = () => {
     if (state.nodeA === srcA && !loop) stopAB();
   };
