@@ -1,9 +1,9 @@
 {
   "schema": "pocket.clasp-app/v1",
   "title": "Sample Zone & Pad Slicer",
-  "description": "Slice exact integer source-frame sample zones on a waveform, audition pads in the browser, build rational-time trigger patterns and export self-contained Drum Rack packages.",
+  "description": "Zoomable waveform with draggable integer-frame handles, opt-in attack hypotheses, 16 choke-group pads, 16th/triplet groove sequencer with swing & velocity, immutable revision studio and bit-exact Drum Rack exports.",
   "entry": "index.html",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "badge": "Official",
   "domains": ["sample", "audio"]
 }

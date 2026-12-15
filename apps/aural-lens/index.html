@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AURAL Lens — Pocket Studio</title>
+  <link rel="icon" href="/pip.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./pocket-ui.css">
   <link rel="stylesheet" href="./lens.css">
 </head>
@@ -14,7 +15,7 @@
       <img src="/pip.svg" alt="Pip the Pocket field mouse">
       <div class="pk-topbar-title">
         <strong>AURAL Lens</strong>
-        <span>Evidence Explorer · pocket.aural/v1</span>
+        <span>Evidence Workbench · pocket.aural/v1</span>
       </div>
     </a>
     <nav class="pk-topbar-nav" aria-label="Pocket apps">
@@ -33,8 +34,9 @@
         <p class="pk-eyebrow">Layer 1 Evidence · Strict Kind Separation</p>
         <h1>AURAL Lens</h1>
         <p class="pk-lead">
-          Inspect whole-recording measurements, tempo/chord hypotheses and cue candidates pinned to
-          exact SHA-256 bytes and integer source frames <code>[start_frame, end_frame)</code>.
+          Zoom into whole-recording spectral measurements, before/after contrast probes, groove feel,
+          tempo/chord hypotheses and individual SQLite layer records pinned to exact SHA-256 bytes and
+          integer source frames <code>[start_frame, end_frame)</code>.
         </p>
       </div>
       <div class="pk-row">
@@ -76,9 +78,24 @@
             Build profile
             <select id="profile-select">
               <option value="signal">signal (fast bands &amp; dropouts)</option>
-              <option value="musical">musical (signal + tempo, attacks &amp; chords)</option>
-              <option value="dj_prep">dj_prep (bands, loudness, drum grid, groove &amp; dropouts)</option>
+              <option value="musical" selected>musical (signal + tempo, attacks &amp; chords)</option>
+              <option value="dj_prep">dj_prep (bands, loudness, chroma, groove &amp; cues)</option>
             </select>
+          </label>
+          <label class="pk-field">
+            Signal bands
+            <select id="signal-version-select">
+              <option value="v1" selected>v1 (low / mid / high)</option>
+              <option value="v2">v2 (5 extended bands)</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            BPM hint (optional)
+            <input type="number" id="bpm-hint" min="40" max="240" step="0.1" placeholder="auto">
+          </label>
+          <label class="pk-field">
+            Beats / bar
+            <input type="number" id="beats-per-bar" value="4" min="1" max="12" step="1">
           </label>
           <label class="pk-field">
             New .aural filename (never overwrites)
@@ -111,14 +128,37 @@
         <div class="lens-timeline-panel pk-panel">
           <div class="pk-between">
             <div class="pk-row">
-              <strong>Evidence Timeline</strong>
-              <span class="pk-pill pk-pill-measurement">Signal Bands</span>
-              <span class="pk-pill pk-pill-hypothesis">Beats &amp; Chords</span>
+              <strong>Zoomable Multi-Lane Timeline</strong>
+              <div class="pk-seg-group" role="group" aria-label="Timeline zoom">
+                <button type="button" class="pk-seg-btn" data-zoom="full" aria-pressed="true">Full</button>
+                <button type="button" class="pk-seg-btn" data-zoom="60" aria-pressed="false">60s</button>
+                <button type="button" class="pk-seg-btn" data-zoom="20" aria-pressed="false">20s</button>
+                <button type="button" class="pk-seg-btn" data-zoom="5" aria-pressed="false">5s</button>
+              </div>
+              <div class="pk-seg-group" role="group" aria-label="Timeline pan">
+                <button type="button" id="pan-left-btn" class="pk-seg-btn" title="Pan earlier">◀ Pan</button>
+                <button type="button" id="pan-right-btn" class="pk-seg-btn" title="Pan later">Pan ▶</button>
+              </div>
+              <div class="pk-seg-group" role="group" aria-label="Canvas click mode">
+                <button type="button" class="pk-seg-btn" id="mode-seek-btn" aria-pressed="true">Click: Seek</button>
+                <button type="button" class="pk-seg-btn" id="mode-split-btn" aria-pressed="false">Click: A/B Split</button>
+              </div>
             </div>
-            <span class="mono pk-muted" id="cursor-readout">Click timeline to inspect frame &amp; seek</span>
+            <span class="mono pk-muted" id="cursor-readout">Click timeline to seek · Shift+Click sets A/B split</span>
           </div>
 
-          <canvas id="timeline-canvas" class="lens-canvas" height="190" aria-label="Spectral energy, beats, and harmony timeline"></canvas>
+          <div class="pk-between lens-legend-bar">
+            <div class="pk-row">
+              <label class="lens-toggle"><input type="checkbox" id="toggle-bands" checked> Bands</label>
+              <label class="lens-toggle"><input type="checkbox" id="toggle-dropouts" checked> Dropouts</label>
+              <label class="lens-toggle"><input type="checkbox" id="toggle-rhythm" checked> Beats / Attacks</label>
+              <label class="lens-toggle"><input type="checkbox" id="toggle-chords" checked> Chords</label>
+              <label class="lens-toggle"><input type="checkbox" id="toggle-contrast" checked> Contrast Probe</label>
+            </div>
+            <span class="mono pk-muted" id="window-readout">Window: full recording</span>
+          </div>
+
+          <canvas id="timeline-canvas" class="lens-canvas" height="248" aria-label="Multi-lane spectral energy, rhythm, chords, and contrast timeline"></canvas>
 
           <div class="lens-audio-bar" id="audio-bar">
             <div class="pk-between">
@@ -130,6 +170,40 @@
         </div>
       </section>
 
+      <section class="pk-section pk-panel pk-stack" aria-labelledby="contrast-heading">
+        <div class="pk-between">
+          <div>
+            <h3 id="contrast-heading">A/B Split Contrast Probe (<code>aural_contrast</code>)</h3>
+            <p class="pk-muted">Measure exact spectral power change in dB across any integer frame boundary (e.g. drop, transition, or verse-to-chorus lift).</p>
+          </div>
+          <span class="pk-pill pk-pill-measurement">measurement</span>
+        </div>
+
+        <div class="lens-contrast-controls">
+          <label class="pk-field">
+            Split frame (integer)
+            <input type="number" id="split-frame-input" min="1" step="1">
+          </label>
+          <label class="pk-field">
+            Window each side
+            <select id="contrast-window-select">
+              <option value="1">1.0 s</option>
+              <option value="2" selected>2.0 s</option>
+              <option value="4">4.0 s</option>
+              <option value="8">8.0 s</option>
+            </select>
+          </label>
+          <div class="lens-action-align">
+            <button type="button" id="use-playhead-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Use Playhead</button>
+            <button type="button" id="run-contrast-btn" class="pk-btn pk-btn-sm">Measure Contrast</button>
+          </div>
+        </div>
+
+        <div id="contrast-results" class="pk-stack">
+          <p class="pk-muted">Click <strong>Measure Contrast</strong> or Shift+Click anywhere on the timeline to compare energy before vs. after that frame.</p>
+        </div>
+      </section>
+
       <section class="pk-section lens-panels-grid">
         <div class="pk-panel pk-stack">
           <div class="pk-between">
@@ -137,6 +211,7 @@
             <span class="pk-pill pk-pill-measurement">measurement</span>
           </div>
           <dl class="pk-dl" id="identity-dl"></dl>
+          <p class="pk-muted">Click any populated layer below to browse its exact records in the Layer Inspector.</p>
           <table class="pk-table" aria-label="AURAL layers">
             <thead>
               <tr><th>Layer</th><th>Records</th><th>Coverage</th></tr>
@@ -147,11 +222,77 @@
 
         <div class="pk-panel pk-stack">
           <div class="pk-between">
-            <h3>Tempo, Groove &amp; Cue Candidates</h3>
-            <span class="pk-pill pk-pill-hypothesis">hypothesis</span>
+            <h3>Tempo, Groove Feel &amp; Cue Candidates</h3>
+            <div class="pk-row">
+              <span class="pk-pill pk-pill-measurement">groove feel</span>
+              <span class="pk-pill pk-pill-hypothesis">tempo &amp; cues</span>
+            </div>
           </div>
           <dl class="pk-dl" id="tempo-dl"></dl>
-          <div id="cue-list" class="lens-cues"></div>
+
+          <div id="groove-panel" class="lens-groove-box" hidden>
+            <div class="pk-between">
+              <strong>Groove Feel &amp; Brightness (<code>aural_groove_feel</code>)</strong>
+              <span class="pk-pill pk-pill-measurement" id="groove-class-pill">measured</span>
+            </div>
+            <div class="lens-meter-grid">
+              <div class="lens-meter-row">
+                <div class="pk-between">
+                  <span>Four-on-the-floor score</span>
+                  <span class="mono" id="meter-fotf-val">—</span>
+                </div>
+                <progress id="meter-fotf" class="pk-meter pk-meter-measurement" max="100" value="0"></progress>
+              </div>
+              <div class="lens-meter-row">
+                <div class="pk-between">
+                  <span>Triplet / Shuffle ratio</span>
+                  <span class="mono" id="meter-triplet-val">—</span>
+                </div>
+                <progress id="meter-triplet" class="pk-meter pk-meter-hypothesis" max="100" value="0"></progress>
+              </div>
+            </div>
+            <div class="pk-row" id="groove-meta-pills"></div>
+          </div>
+
+          <div class="pk-stack">
+            <div class="pk-between">
+              <strong>Cue Candidates</strong>
+              <span class="pk-muted">Click any cue to jump playhead</span>
+            </div>
+            <div id="cue-list" class="lens-cues"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pk-section pk-panel pk-stack" aria-labelledby="inspector-heading">
+        <div class="pk-between">
+          <div>
+            <h3 id="inspector-heading">Layer Record Inspector (<code>aural_query</code> + <code>aural_detail</code>)</h3>
+            <p class="pk-muted">Page through exact database rows scoped to your current timeline zoom window, then inspect any row's full detail payload.</p>
+          </div>
+          <div class="pk-row">
+            <select id="inspector-layer-select" class="pk-select"></select>
+            <button type="button" id="inspector-prev-btn" class="pk-btn pk-btn-secondary pk-btn-sm" disabled>◀ Prev</button>
+            <button type="button" id="inspector-next-btn" class="pk-btn pk-btn-secondary pk-btn-sm" disabled>Next ▶</button>
+          </div>
+        </div>
+
+        <div class="lens-inspector-grid">
+          <div class="lens-table-scroll">
+            <table class="pk-table" aria-label="Layer records">
+              <thead>
+                <tr><th>ID</th><th>Basis</th><th>Frames</th><th>Summary</th></tr>
+              </thead>
+              <tbody id="records-tbody"></tbody>
+            </table>
+          </div>
+          <div class="pk-stack">
+            <div class="pk-between">
+              <strong id="detail-title">Select a record to inspect</strong>
+              <button type="button" id="detail-jump-btn" class="pk-btn pk-btn-secondary pk-btn-sm" hidden>Jump Playhead</button>
+            </div>
+            <pre id="detail-pre" class="lens-detail-pre">Click any row on the left to fetch its full aural_detail record.</pre>
+          </div>
         </div>
       </section>
 
@@ -162,18 +303,41 @@
             <span class="pk-pill pk-pill-hypothesis">hypothesis</span>
           </div>
           <div id="chords-list" class="lens-chords"></div>
+
+          <div id="passage-score-box" class="lens-subpanel pk-stack" hidden>
+            <div class="pk-between">
+              <strong>Passages &amp; Attached Score</strong>
+              <span class="pk-pill pk-pill-authored">optional layers</span>
+            </div>
+            <div class="pk-row" id="passage-search-row" hidden>
+              <input type="text" id="passage-query" class="pk-input pk-grow" placeholder="Search timed lyrics or passage annotations…">
+              <button type="button" id="passage-search-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Search</button>
+            </div>
+            <div id="passage-results" class="pk-stack"></div>
+            <div class="pk-row" id="score-export-row" hidden>
+              <input type="text" id="score-export-dir" class="pk-input pk-grow" value="exports/aural-score-1">
+              <button type="button" id="score-export-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Export Score (aural_score_export)</button>
+            </div>
+            <p class="pk-muted mono" id="score-export-status"></p>
+          </div>
         </div>
 
         <div class="pk-panel pk-stack">
           <div class="pk-between">
-            <h3>Compare Sibling Editions</h3>
-            <span class="pk-pill pk-pill-measurement">aural_compare_editions</span>
+            <h3>Compare Sibling Editions &amp; Harmonic Fit</h3>
+            <span class="pk-pill pk-pill-measurement">compare + chroma</span>
           </div>
           <div class="pk-row">
             <select id="compare-select" class="pk-select pk-grow"></select>
+            <select id="compare-slice-mode" class="pk-select">
+              <option value="fixed_seconds">Fixed 2s windows</option>
+              <option value="harmony_spans">Harmony spans</option>
+              <option value="score_measures">Score measures</option>
+            </select>
             <button type="button" id="compare-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Compare</button>
           </div>
-          <div id="compare-output" class="pk-muted">Select another .aural edition to run a bar-by-bar diff.</div>
+          <div id="compare-harmonic" hidden></div>
+          <div id="compare-output" class="pk-muted">Select another .aural edition to run a structured comparison and optional harmonic compatibility check.</div>
         </div>
       </section>
     </div>

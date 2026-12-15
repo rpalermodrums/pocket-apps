@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stem &amp; DSP Workbench — Pocket Studio</title>
+  <link rel="icon" href="/pip.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./pocket-ui.css">
   <link rel="stylesheet" href="./stem.css">
 </head>
@@ -14,7 +15,7 @@
       <img src="/pip.svg" alt="Pip the Pocket field mouse">
       <div class="pk-topbar-title">
         <strong>Stem &amp; DSP Workbench</strong>
-        <span>Zero-Phase EQ · Opt-in DSP · Offline Stems</span>
+        <span>Bounded Range DSP · Synced A/B Deck · Layer Audit</span>
       </div>
     </a>
     <nav class="pk-topbar-nav" aria-label="Pocket apps">
@@ -33,8 +34,9 @@
         <p class="pk-eyebrow">Explicit Processing · Untouched Originals</p>
         <h1>Stem &amp; DSP Workbench</h1>
         <p class="pk-lead">
-          Every filter, sample-rate conversion and time-stretch is opt-in, versioned and written to
-          a brand-new file. Your original recording stays byte-for-byte untouched.
+          Select an exact integer frame span <code>[start_frame, end_frame)</code>, carve zero-phase
+          EQ/Mid-Side stems, resample or warp with quantized pre-roll, audition A/B sample-synced, and
+          audit derivatives against the untouched source.
         </p>
       </div>
       <div class="pk-row" id="dsp-readiness" aria-live="polite"></div>
@@ -60,8 +62,40 @@
       </div>
 
       <div id="source-meta" class="stem-meta-strip" hidden>
-        <div class="pk-row" id="source-pills"></div>
-        <audio id="source-audio" controls preload="metadata"></audio>
+        <div class="pk-between">
+          <div class="pk-row" id="source-pills"></div>
+          <span class="mono pk-muted" id="range-readout">Full track selected · drag waveform to crop</span>
+        </div>
+
+        <canvas id="wave-canvas" class="stem-wave-canvas" height="148" aria-label="Source waveform with bounded integer-frame range selector and A/B playhead"></canvas>
+
+        <div class="stem-deck-bar">
+          <div class="pk-row">
+            <button type="button" id="ab-play-btn" class="pk-btn pk-btn-sm">▶ Play A/B</button>
+            <div class="pk-seg-group" role="group" aria-label="Active A/B audition source">
+              <button type="button" id="ab-src-a" class="pk-seg-btn" aria-pressed="true">A: Original</button>
+              <button type="button" id="ab-src-b" class="pk-seg-btn" aria-pressed="false" disabled>B: No derivative loaded</button>
+            </div>
+            <label class="stem-inline-check">
+              <input type="checkbox" id="ab-loop" checked>
+              Loop span
+            </label>
+            <span class="mono pk-muted" id="ab-clock">0:00.00</span>
+          </div>
+
+          <div class="stem-range-inputs">
+            <label class="stem-compact-field">
+              Start frame
+              <input type="number" id="range-start" class="pk-input stem-num-sm" min="0" step="1" value="0">
+            </label>
+            <label class="stem-compact-field">
+              End frame
+              <input type="number" id="range-end" class="pk-input stem-num-sm" min="1" step="1" value="1">
+            </label>
+            <button type="button" id="range-reset-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Full Track</button>
+          </div>
+        </div>
+        <p class="pk-muted pk-no-margin">Browser A/B playback is unnormalized auditioning only — never a listening verdict.</p>
       </div>
     </section>
 
@@ -76,25 +110,54 @@
         <div class="pk-between">
           <div>
             <h2>Deterministic EQ &amp; Mid/Side Stem Carver</h2>
-            <p class="pk-muted">Runs purely on NumPy &amp; SciPy (<code>stem_extract_eq</code>) — zero ML models or binaries required.</p>
+            <p class="pk-muted">Runs purely on NumPy &amp; SciPy (<code>stem_extract_eq</code>) over your selected frame span — zero ML models required.</p>
           </div>
           <div class="pk-row">
             <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="vocal">Center Vocal</button>
             <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="sub">Sub &amp; Kick</button>
             <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="tops">Tops &amp; Air</button>
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="snare">Snare &amp; Keys</button>
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" data-eq-preset="clean">Clean HPF</button>
           </div>
         </div>
 
-        <canvas id="eq-canvas" class="stem-canvas" height="140" aria-label="Approximate EQ filter curve preview"></canvas>
+        <div class="pk-between">
+          <div class="pk-row">
+            <label class="stem-inline-check"><input type="checkbox" id="spec-show-curve" checked> Filter Curve</label>
+            <label class="stem-inline-check"><input type="checkbox" id="spec-show-a" checked> Original FFT (A)</label>
+            <label class="stem-inline-check"><input type="checkbox" id="spec-show-b" checked> Derivative FFT (B)</label>
+          </div>
+          <span class="pk-muted mono" id="spec-caption">20 Hz – 20 kHz log spectrum (visual inspection only)</span>
+        </div>
+
+        <canvas id="eq-canvas" class="stem-canvas" height="190" aria-label="EQ filter curve and Original vs Derivative FFT magnitude spectrum"></canvas>
 
         <div class="stem-param-grid">
           <label class="pk-field">
-            High-pass cutoff (Hz)
+            High-pass (Hz)
             <input type="number" id="eq-hpf" value="280" min="0" max="18000" step="10">
           </label>
           <label class="pk-field">
-            Low-pass cutoff (Hz)
+            HPF order
+            <select id="eq-hpf-order">
+              <option value="2">2nd (12 dB/oct)</option>
+              <option value="4" selected>4th (24 dB/oct)</option>
+              <option value="6">6th (36 dB/oct)</option>
+              <option value="8">8th (48 dB/oct)</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            Low-pass (Hz)
             <input type="number" id="eq-lpf" value="6500" min="80" max="22000" step="50">
+          </label>
+          <label class="pk-field">
+            LPF order
+            <select id="eq-lpf-order">
+              <option value="2">2nd (12 dB/oct)</option>
+              <option value="4" selected>4th (24 dB/oct)</option>
+              <option value="6">6th (36 dB/oct)</option>
+              <option value="8">8th (48 dB/oct)</option>
+            </select>
           </label>
           <label class="pk-field">
             Side attenuation (dB)
@@ -102,11 +165,15 @@
           </label>
           <label class="pk-field">
             Presence bell (Hz)
-            <input type="number" id="eq-pres-hz" value="1800" min="200" max="12000" step="50">
+            <input type="number" id="eq-pres-hz" value="1800" min="100" max="14000" step="50">
           </label>
           <label class="pk-field">
             Presence gain (dB)
             <input type="number" id="eq-pres-gain" value="2.5" min="-18" max="18" step="0.5">
+          </label>
+          <label class="pk-field">
+            Presence Q
+            <input type="number" id="eq-pres-q" value="1.2" min="0.4" max="8" step="0.1">
           </label>
           <label class="pk-field">
             Target RMS (dBFS, blank = off)
@@ -124,6 +191,12 @@
               <option value="DOUBLE">DOUBLE (float64)</option>
             </select>
           </label>
+          <label class="pk-field">
+            Optional AURAL snap source
+            <select id="eq-aural-select">
+              <option value="">None (exact integer bounds)</option>
+            </select>
+          </label>
         </div>
 
         <div class="stem-output-row">
@@ -133,7 +206,11 @@
           </label>
           <label class="stem-check">
             <input type="checkbox" id="eq-zerophase" checked>
-            Zero-phase Butterworth (<code>sosfiltfilt</code>)
+            Zero-phase (<code>sosfiltfilt</code>)
+          </label>
+          <label class="stem-check">
+            <input type="checkbox" id="eq-snap-attack">
+            Snap crop to attack
           </label>
           <button type="button" id="run-eq-btn" class="pk-btn">Extract Carved Stem</button>
         </div>
@@ -180,7 +257,7 @@
               <h3>Pitch-Preserving Warp (<code>warp_audio</code>)</h3>
               <span class="pk-pill" id="warp-avail-pill">Checking…</span>
             </div>
-            <p class="pk-muted">Stretch tempo with formant preservation via <code>librubberband_mixed_formant/v1</code>.</p>
+            <p class="pk-muted">Full-recording tempo stretch with formant preservation via <code>librubberband_mixed_formant/v1</code>.</p>
             <div class="stem-mini-grid">
               <label class="pk-field">
                 Source BPM
@@ -196,9 +273,47 @@
               <input type="text" id="warp-output" placeholder="dsp/track-126bpm.wav">
             </label>
             <div class="pk-row">
-              <button type="button" id="run-warp-btn" class="pk-btn">Warp Audio</button>
+              <button type="button" id="run-warp-btn" class="pk-btn">Warp Full Recording</button>
               <span class="pk-muted" id="warp-status"></span>
             </div>
+          </div>
+        </div>
+
+        <div class="stem-preroll-box pk-stack">
+          <div class="pk-between">
+            <div>
+              <h3>Quantized Pre-Roll Slice Warp (<code>warp_slice_with_quantized_preroll</code>)</h3>
+              <p class="pk-muted">Extract and warp a beat-bounded slice with bar-aligned pre-roll so transients never smear at bar 1. Uses your waveform selection start time.</p>
+            </div>
+            <span class="pk-pill pk-pill-measurement" id="preroll-preview-pill">Pre-roll: —</span>
+          </div>
+          <div class="stem-param-grid">
+            <label class="pk-field">
+              Start time (sec)
+              <input type="number" id="pr-start-sec" value="0" min="0" step="0.01">
+            </label>
+            <label class="pk-field">
+              Duration (beats)
+              <input type="number" id="pr-dur-beats" value="16" min="1" max="256" step="1">
+            </label>
+            <label class="pk-field">
+              Preferred pre-roll (beats)
+              <input type="number" id="pr-pre-beats" value="4" min="0" max="32" step="1">
+            </label>
+            <label class="pk-field">
+              Target sample rate
+              <select id="pr-target-sr">
+                <option value="48000" selected>48000 Hz</option>
+                <option value="44100">44100 Hz</option>
+              </select>
+            </label>
+          </div>
+          <div class="stem-output-row">
+            <label class="pk-field pk-grow">
+              New pre-roll slice WAV path
+              <input type="text" id="pr-output" placeholder="dsp/track-slice-126bpm.wav">
+            </label>
+            <button type="button" id="run-preroll-btn" class="pk-btn pk-btn-secondary">Warp Quantized Slice</button>
           </div>
         </div>
       </div>
@@ -209,7 +324,7 @@
             <h2>Isolated Offline SAM Audio Separation</h2>
             <p class="pk-muted">
               Runs strictly inside a user-configured local Python runtime &amp; checkpoint inside an
-              authorized workspace. Pocket never downloads weights automatically.
+              authorized workspace over your selected integer frame span. Pocket never downloads weights automatically.
             </p>
           </div>
           <span class="pk-pill pk-pill-hypothesis">isolated subprocess</span>
@@ -249,8 +364,8 @@
     <section class="pk-section pk-stack" aria-labelledby="outputs-heading">
       <div class="pk-between">
         <div>
-          <h2 id="outputs-heading">Session Derivatives &amp; A/B Audition</h2>
-          <p class="pk-muted">Audition any processed file alongside its untouched original. Browser playback never writes a verdict.</p>
+          <h2 id="outputs-heading">Session Derivatives, Synced A/B &amp; Layer Audit</h2>
+          <p class="pk-muted">Load any derivative into slot B of the synced A/B deck &amp; FFT spectrum overlay, or run <code>aural_layer_audit</code> against the source mix.</p>
         </div>
         <span class="pk-muted" id="outputs-count">0 outputs</span>
       </div>

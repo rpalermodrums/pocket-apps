@@ -97,6 +97,8 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
         assert st == 200, app_id
         assert f'content="{server.gateway.config.csrf_token}"'.encode() in html
         assert "default-src 'self'" in hdrs["Content-Security-Policy"]
+        # Strict CSP guard: zero inline style attributes across all micro-apps
+        assert b" style=" not in html, f"Inline style found in {app_id}/index.html"
         st_css, css, _ = _call(server, f"/apps/{app_id}/pocket-ui.css")
         assert st_css == 200 and len(css) > 100
 
@@ -106,20 +108,54 @@ def test_aural_lens_workflow(clasp_with_apps):
     st, built, _ = _call(
         server,
         "/clasp/v1/providers/aural_build",
-        data={"arguments": {"path": "sketch.wav", "output_path": "sketch-signal.aural", "profile": "signal"}},
+        data={
+            "arguments": {
+                "path": "sketch.wav",
+                "output_path": "sketch-signal-v2.aural",
+                "profile": "signal",
+                "signal_version": "v2",
+                "beats_per_bar": 4,
+            }
+        },
     )
     assert st == 200, built
-    assert (ws / "sketch-signal.aural").is_file()
+    assert (ws / "sketch-signal-v2.aural").is_file()
 
-    st, inspected, _ = _call(server, "/clasp/v1/providers/aural_inspect", data={"arguments": {"path": "sketch-signal.aural"}})
+    st, inspected, _ = _call(server, "/clasp/v1/providers/aural_inspect", data={"arguments": {"path": "sketch-signal-v2.aural"}})
     assert st == 200 and inspected["result"]["source"]["sample_rate"] == 44100
+    frames = inspected["result"]["source"]["frames"]
 
     st, queried, _ = _call(
         server,
         "/clasp/v1/providers/aural_query",
-        data={"arguments": {"path": "sketch-signal.aural", "layer": "signal.window", "start_frame": 0, "end_frame": inspected["result"]["source"]["frames"], "limit": 20}},
+        data={"arguments": {"path": "sketch-signal-v2.aural", "layer": "signal.window", "start_frame": 0, "end_frame": frames, "limit": 20}},
     )
     assert st == 200 and len(queried["result"]["rows"]) > 0
+
+    # Layer Record Inspector detail drill-down
+    first_id = queried["result"]["rows"][0]["id"]
+    st, detail, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_detail",
+        data={"arguments": {"path": "sketch-signal-v2.aural", "record_id": first_id}},
+    )
+    assert st == 200 and detail["result"]["record_id"] == first_id
+
+    # A/B Split Contrast Probe
+    st, contrast, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_contrast",
+        data={"arguments": {"path": "sketch-signal-v2.aural", "split_frame": frames // 2, "window_frames": frames // 4}},
+    )
+    assert st == 200 and "change_db" in contrast["result"]
+
+    # Groove feel & brightness measurement (with explicit native_bpm on signal-only edition)
+    st, groove, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_groove_feel",
+        data={"arguments": {"audio_path": "sketch.wav", "aural_path": "sketch-signal-v2.aural", "native_bpm": 120.0}},
+    )
+    assert st == 200 and "four_on_floor_score" in groove["result"], groove
 
 
 def test_harmony_bench_voicing_preview_stream_and_feedback(clasp_with_apps):
@@ -301,7 +337,10 @@ def test_stem_bench_eq_carve_and_catmull_rom_resample(clasp_with_apps):
     assert st == 200, caps
     assert caps["result"]["profiles"]["catmull_rom_cubic/v1"]["available"] is True
 
-    # Zero-phase EQ & Mid/Side stem carve into a fresh subdirectory
+    # Bounded zero-phase EQ & Mid/Side stem carve into a fresh subdirectory
+    st, ident, _ = _call(server, "/clasp/v1/providers/identify_audio", data={"arguments": {"path": "sketch.wav"}})
+    assert st == 200
+    frames = ident["result"]["frames"]
     st, carved, _ = _call(
         server,
         "/clasp/v1/providers/stem_extract_eq",
@@ -309,8 +348,15 @@ def test_stem_bench_eq_carve_and_catmull_rom_resample(clasp_with_apps):
             "arguments": {
                 "source_path": "sketch.wav",
                 "output_path": "stems/sketch-vocal.wav",
+                "start_frame": 0,
+                "end_frame": frames // 2,
                 "hpf_hz": 250.0,
+                "hpf_order": 6,
                 "lpf_hz": 6500.0,
+                "lpf_order": 4,
+                "presence_hz": 1800.0,
+                "presence_gain_db": 2.0,
+                "presence_q": 1.4,
                 "side_attenuation_db": -18.0,
                 "zero_phase": True,
             }
@@ -318,6 +364,23 @@ def test_stem_bench_eq_carve_and_catmull_rom_resample(clasp_with_apps):
     )
     assert st == 200, carved
     assert (ws / "stems" / "sketch-vocal.wav").is_file()
+
+    # Physical layer audit against untouched source
+    st, audit, _ = _call(
+        server,
+        "/clasp/v1/providers/aural_layer_audit",
+        data={"arguments": {"host_path": "sketch.wav", "layer_path": "stems/sketch-vocal.wav", "bpm": 120.0}},
+    )
+    assert st == 200, audit
+    assert audit["result"]["automatic_edit_authorized"] is False
+
+    # Quantized pre-roll beat calculation
+    st, pr, _ = _call(
+        server,
+        "/clasp/v1/providers/quantized_pre_roll_beats",
+        data={"arguments": {"start_sec": 0.5, "src_bpm": 120.0, "preferred_pre_beats": 4, "beats_per_bar": 4}},
+    )
+    assert st == 200, pr
 
     # Stream carved WAV back via Clasp byte-range endpoint
     st, chunk, hdrs = _call(
@@ -361,7 +424,7 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
             "key": 36 + i,
             "channel": 10,
             "playback": "one_shot",
-            "choke_group": None,
+            "choke_group": 1 if i in (0, 1) else None,
             "retrigger": "restart",
             "velocity": "fixed",
         }
@@ -371,10 +434,38 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
         "length_qn": 4,
         "tempo_bpm": 120,
         "triggers": [
-            {"id": f"t-{i}", "zone_id": f"zone-{i}", "onset_qn": {"n": i, "d": 1}, "duration_qn": {"n": 1, "d": 4}, "velocity": 96}
+            {"id": f"t-{i}", "zone_id": f"zone-{i}", "onset_qn": {"n": i, "d": 1}, "duration_qn": {"n": 1, "d": 8}, "velocity": 120 if i == 0 else 96}
             for i in range(4)
         ],
     }
+
+    # Opt-in onset hypothesis detection (separate from authored zones)
+    st, hyps, _ = _call(
+        server,
+        "/clasp/v1/providers/audio_hypotheses",
+        data={
+            "arguments": {
+                "store_root": "pad-store",
+                "request_id": "pk-hyp-1",
+                "source": {
+                    "path": "sketch.wav",
+                    "expected_sha256": meta["sha256"],
+                    "start_frame": 0,
+                    "frames": meta["frames"],
+                    "source_origin": "user_recording",
+                },
+                "settings": {"bpm_hint": 120, "beats_per_bar": 4},
+                "attribution": {"actor": "Producer", "actor_kind": "human", "statement": "Onset probe", "uncertainty": ["unverified"]},
+            }
+        },
+    )
+    assert st == 200, hyps
+    st, hq, _ = _call(
+        server,
+        "/clasp/v1/providers/audio_hypothesis_query",
+        data={"arguments": {"store_root": "pad-store", "hypotheses": hyps["result"]["artifacts"]["hypotheses"], "view": "annotations", "limit": 16}},
+    )
+    assert st == 200, hq
 
     st, created, _ = _call(
         server,
@@ -394,6 +485,30 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
     assert st == 200, created
     mat_h = created["result"]["artifacts"]["material"]
 
+    # Replace pattern revision (zones & choke bindings preserved)
+    st, replaced, _ = _call(
+        server,
+        "/clasp/v1/providers/sample_material_replace_pattern",
+        data={
+            "arguments": {
+                "material": mat_h,
+                "store_root": "pad-store",
+                "request_id": "pk-replace-1",
+                "pattern": {
+                    "length_qn": 4,
+                    "tempo_bpm": 124,
+                    "triggers": [
+                        {"id": "t-0", "zone_id": "zone-0", "onset_qn": {"n": 0, "d": 1}, "duration_qn": {"n": 1, "d": 8}, "velocity": 120},
+                        {"id": "t-1", "zone_id": "zone-1", "onset_qn": {"n": 7, "d": 24}, "duration_qn": {"n": 1, "d": 8}, "velocity": 60},
+                    ],
+                },
+                "attribution": {"actor": "Producer"},
+            }
+        },
+    )
+    assert st == 200, replaced
+    mat_h = replaced["result"]["artifacts"]["material"]
+
     st, queried, _ = _call(
         server,
         "/clasp/v1/providers/sample_material_query",
@@ -412,7 +527,7 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
                 "store_root": "pad-store",
                 "request_id": "pk-shift-1",
                 "expected_revision": rev,
-                "operations": [{"kind": "shift", "trigger_ids": ["t-0", "t-1"], "amount_qn": {"n": 1, "d": 4}}],
+                "operations": [{"kind": "duplicate", "trigger_ids": ["t-0"], "amount_qn": {"n": 1, "d": 2}}],
                 "attribution": {"actor": "Producer"},
             }
         },
