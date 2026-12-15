@@ -5,5 +5,8 @@
   "entry": "index.html",
   "version": "0.2.0",
   "badge": "Official",
-  "domains": ["audio", "dsp"]
+  "domains": [
+    "audio",
+    "dsp"
+  ]
 }
