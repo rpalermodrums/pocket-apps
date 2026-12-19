@@ -75,9 +75,13 @@ const state = {
   selectedModuleId: ROADMAP_MODULES[0].id,
   previousOriginView: "roadmap",
   session: null,
+  sessionCounter: 0,
   claspConnected: false,
   claspWorkspace: null,
+  claspRenderSeq: 0,
+  claspRenderInFlightSeq: 0,
   claspState: {
+    questionToken: null,
     candidates: [],
     selectedIdx: 0,
     comparisonHandle: null,
@@ -1014,6 +1018,7 @@ function startSession(spec) {
   const deck = buildSessionDeck({ ...spec, keyId }, getAllSm2Map(), (Date.now() ^ (Math.random() * 1e9)) >>> 0);
 
   state.session = {
+    sessionToken: ++state.sessionCounter,
     spec,
     deck,
     index: 0,
@@ -1253,6 +1258,7 @@ function advanceQuestion() {
 function renderSessionSummary() {
   const sess = state.session;
   if (!sess) return;
+  resetClaspPreviewForQuestion();
   els.questionStage.hidden = true;
   els.sessionSummary.hidden = false;
   els.sessionProgress.max = sess.deck.questions.length;
@@ -1361,11 +1367,24 @@ function renderSessionSummary() {
 // POCKET CLASP REFERENCE SYNTH & HUMAN LISTENING BRIDGE (pocket.clasp/v1)
 // ============================================================================
 
+function activeQuestionToken() {
+  const sess = state.session;
+  const q = currentQuestion();
+  if (!sess || !q || !els.sessionSummary.hidden) return null;
+  return `${sess.sessionToken}:${sess.index}:${q.id}`;
+}
+
 function resetClaspPreviewForQuestion() {
+  state.claspRenderSeq += 1;
+  state.claspRenderInFlightSeq = 0;
+  state.claspState.questionToken = null;
   state.claspState.candidates = [];
   state.claspState.selectedIdx = 0;
   state.claspState.comparisonHandle = null;
+  els.claspCandidatesRow.replaceChildren();
+  els.claspAudio.removeAttribute("src");
   els.claspPreviewArea.hidden = true;
+  els.claspRenderBtn.disabled = false;
   els.claspRenderStatus.textContent = "";
   els.claspFbStatus.textContent = "";
   els.claspFbNote.value = "";
@@ -1385,7 +1404,8 @@ function selectClaspCandidate(idx) {
 async function renderClaspReferenceForQuestion() {
   clearError();
   const q = currentQuestion();
-  if (!q || !q.claspProgression) return;
+  const expectedToken = activeQuestionToken();
+  if (!q || !q.claspProgression || !expectedToken) return;
   if (!state.claspConnected) {
     showError({
       code: "clasp_unavailable",
@@ -1393,6 +1413,10 @@ async function renderClaspReferenceForQuestion() {
     });
     return;
   }
+
+  const reqSeq = ++state.claspRenderSeq;
+  state.claspRenderInFlightSeq = reqSeq;
+  const isStale = () => state.claspRenderSeq !== reqSeq || activeQuestionToken() !== expectedToken;
 
   const prog = q.claspProgression;
   const storeRoot = els.claspStoreRoot.value.trim() || "jazz-ear-store";
@@ -1448,6 +1472,7 @@ async function renderClaspReferenceForQuestion() {
       },
       { workspace: state.claspWorkspace, actorKind: "human" },
     );
+    if (isStale()) return;
 
     const propRes = await clasp.call(
       "harmony_voicing_propose",
@@ -1464,6 +1489,7 @@ async function renderClaspReferenceForQuestion() {
       },
       { workspace: state.claspWorkspace },
     );
+    if (isStale()) return;
 
     const tmRes = await clasp.call(
       "musical_time",
@@ -1484,6 +1510,7 @@ async function renderClaspReferenceForQuestion() {
       },
       { workspace: state.claspWorkspace },
     );
+    if (isStale()) return;
 
     const built = [];
     const cleanStore = storeRoot.replace(/\/+$/, "");
@@ -1501,6 +1528,7 @@ async function renderClaspReferenceForQuestion() {
         },
         { workspace: state.claspWorkspace },
       );
+      if (isStale()) return;
       const prevRes = await clasp.call(
         "practice_preview",
         {
@@ -1511,6 +1539,7 @@ async function renderClaspReferenceForQuestion() {
         },
         { workspace: state.claspWorkspace },
       );
+      if (isStale()) return;
       built.push({
         ...cand,
         renderHandle: renderRes.artifacts.render,
@@ -1532,8 +1561,10 @@ async function renderClaspReferenceForQuestion() {
       },
       { workspace: state.claspWorkspace, actorKind: "human" },
     );
+    if (isStale()) return;
 
     state.claspState = {
+      questionToken: expectedToken,
       candidates: built,
       selectedIdx: 0,
       comparisonHandle: compRes.artifacts.comparison,
@@ -1558,18 +1589,24 @@ async function renderClaspReferenceForQuestion() {
     selectClaspCandidate(0);
     els.claspRenderStatus.textContent = `Rendered ${built.length} reference WAVs @ 44.1 kHz.`;
   } catch (err) {
-    showError(err);
-    els.claspRenderStatus.textContent = "Refused — see error banner above.";
+    if (!isStale()) {
+      showError(err);
+      els.claspRenderStatus.textContent = "Refused — see error banner above.";
+    }
   } finally {
-    els.claspRenderBtn.disabled = false;
+    if (state.claspRenderInFlightSeq === reqSeq) {
+      state.claspRenderInFlightSeq = 0;
+      els.claspRenderBtn.disabled = false;
+    }
   }
 }
 
 async function saveClaspListeningReport() {
   clearError();
+  const expectedToken = activeQuestionToken();
   const cand = state.claspState.candidates[state.claspState.selectedIdx];
-  if (!cand || !state.claspState.comparisonHandle) {
-    showError({ code: "invalid_request", message: "Synthesize Clasp reference WAVs before saving a listening report." });
+  if (!cand || !state.claspState.comparisonHandle || !expectedToken || state.claspState.questionToken !== expectedToken) {
+    showError({ code: "invalid_request", message: "Synthesize Clasp reference WAVs for the current question before saving a listening report." });
     return;
   }
   const actor = els.claspActor.value.trim();
@@ -1601,11 +1638,15 @@ async function saveClaspListeningReport() {
       },
       { workspace: state.claspWorkspace, actorKind: "human" },
     );
-    els.claspFbNote.value = "";
-    els.claspFbConfirm.checked = false;
-    els.claspFbStatus.textContent = `Saved pocket.practice-feedback/v2 (${res.artifacts.feedback.sha256.slice(0, 12)}…)`;
+    if (activeQuestionToken() === expectedToken) {
+      els.claspFbNote.value = "";
+      els.claspFbConfirm.checked = false;
+      els.claspFbStatus.textContent = `Saved pocket.practice-feedback/v2 (${res.artifacts.feedback.sha256.slice(0, 12)}…)`;
+    }
   } catch (err) {
-    showError(err);
+    if (activeQuestionToken() === expectedToken) {
+      showError(err);
+    }
   } finally {
     els.claspSaveFbBtn.disabled = false;
   }

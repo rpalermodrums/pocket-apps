@@ -1656,25 +1656,43 @@ export function generateQuestionForSkill(skillId, seed, opts = {}) {
     const shell = buildJazzVoicing(keyObj, shellQual, "shell_a", { preferFlats: keyObj.preferFlats });
 
     // Build an audible descending 8-eighth-note line from `startPitch` inserting `chromaticCount` (0..3)
-    // chromatic passing half-steps inside whole-step diatonic intervals so downbeat alignment is directly audible!
+    // chromatic passing half-steps at canonical Barry Harris / Bebop scale positions:
+    // - Dominant (Mixolydian): primary `1 -> ♮7 -> ♭7`, then `2 -> ♭2 -> 1`, `3 -> ♭3 -> 2` (fallback `6 -> 5`, `5 -> 4`)
+    // - Major 6th-Diminished (Ionian): primary `6 -> ♭6 -> 5`, then `2 -> ♭2 -> 1`, `3 -> ♭3 -> 2` (fallback `7 -> 6`, `5 -> 4`)
+    const priorityDegrees = fam === "dominant" ? [1, 2, 3, 6, 5] : [6, 2, 3, 7, 5];
     const buildBebopDescent = (chromaticCount) => {
-      const notes = [];
-      let remChrom = chromaticCount;
+      const diatSteps = [];
       let curIdx = deg - 1;
-      let prevPitch = null;
-      while (notes.length < 8) {
+      for (let s = 0; s < 9; s++) {
         const mod = ((curIdx % 7) + 7) % 7;
         const octAdj = Math.floor(curIdx / 7);
         const baseP = scalePitches[mod];
-        const diatP = makePitch(baseP.step, baseP.alter, baseP.octave + octAdj);
-        if (prevPitch && prevPitch.midi - diatP.midi === 2 && remChrom > 0) {
-          notes.push(transposePitch(prevPitch, 0, -1, true));
-          remChrom--;
-          if (notes.length >= 8) break;
-        }
-        notes.push(diatP);
-        prevPitch = diatP;
+        diatSteps.push({
+          degNum: mod + 1,
+          pitch: makePitch(baseP.step, baseP.alter, baseP.octave + octAdj),
+        });
         curIdx--;
+      }
+      // Among the `8 - chromaticCount` diatonic transitions whose chromatic passing tone lands within notes[0..7],
+      // select `chromaticCount` whole-step transitions ranked by canonical scale-degree priority.
+      const maxStepIdx = 7 - chromaticCount;
+      const wholeStepCandidates = [];
+      for (let k = 0; k <= maxStepIdx; k++) {
+        if (diatSteps[k].pitch.midi - diatSteps[k + 1].pitch.midi === 2) {
+          const prio = priorityDegrees.indexOf(diatSteps[k].degNum);
+          wholeStepCandidates.push({ k, prio: prio === -1 ? 99 : prio });
+        }
+      }
+      wholeStepCandidates.sort((a, b) => a.prio - b.prio || a.k - b.k);
+      const chosenSteps = new Set(wholeStepCandidates.slice(0, chromaticCount).map((c) => c.k));
+
+      const notes = [];
+      for (let k = 0; k < diatSteps.length - 1 && notes.length < 8; k++) {
+        notes.push(diatSteps[k].pitch);
+        if (notes.length >= 8) break;
+        if (chosenSteps.has(k)) {
+          notes.push(transposePitch(diatSteps[k].pitch, 0, -1, true));
+        }
       }
       return notes.slice(0, 8);
     };

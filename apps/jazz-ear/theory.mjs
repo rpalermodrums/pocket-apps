@@ -965,7 +965,7 @@ export function getBebopDescendingRule(family, startDegree) {
       case 1:
         return { count: 1, validCounts: [1, 3], isChordTone: true, detail: "Insert 1 chromatic passing tone (`1 – ♮7 – ♭7`) or 3 (`1 – ♮7 – ♭7 – 6 – ♭6 – 5` + `3 – ♭3 – 2`) so `5` and `3` hit downbeats." };
       case 7:
-        return { count: 1, validCounts: [1], isChordTone: true, detail: "From `♭7`, insert 1 chromatic step (`2 – ♭2 – 1` or `6 – ♭6 – 5`) so the octave `♭7` / `3` lands on the downbeat." };
+        return { count: 1, validCounts: [1, 3], isChordTone: true, detail: "From `♭7`, insert 1 chromatic passing step (`1 – ♮7 – ♭7`) so `♭7, 5, 3, 1` stay locked to beats 1–4 and resolve back into `♭7` on Beat 1." };
       case 5:
         return { count: 1, validCounts: [1, 3], isChordTone: true, detail: "From `5`, insert 1 chromatic passing step (`1 – ♮7 – ♭7`) to realign the 7-note scale onto 8 eighth-notes." };
       case 3:
