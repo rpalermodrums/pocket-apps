@@ -90,7 +90,7 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
     st, info, _ = _call(server, "/clasp/v1/info")
     assert st == 200
     app_ids = {a["app_id"] for a in info["apps"]}
-    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "pad-kit", "stem-bench"}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "stem-bench"}
 
     for app_id in sorted(app_ids):
         st, html, hdrs = _call(server, f"/apps/{app_id}/")
@@ -556,3 +556,90 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
     # Stream exported zone WAV via Clasp
     st, zbytes, zhdrs = _call(server, "/clasp/v1/workspace/media/exports/kit-1/media/zone-1.wav")
     assert st == 200 and len(zbytes) > 44 and zhdrs["Content-Type"] == "audio/wav"
+
+
+def test_jazz_ear_assets_and_clasp_reference_bridge(clasp_with_apps):
+    server, _ = clasp_with_apps
+    for asset in ("app.js", "theory.mjs", "curriculum.mjs", "notation.mjs", "audio.mjs", "jazz-ear.css"):
+        st_a, body_a, _ = _call(server, f"/apps/jazz-ear/{asset}")
+        assert st_a == 200 and len(body_a) > 100, asset
+        assert b" style=" not in body_a, f"Inline style found in jazz-ear/{asset}"
+
+    store = "jazz-ear-store"
+    attr = {"actor": "Musician", "actor_kind": "human", "statement": "C Minor iiø7-V7(b9)-im6", "uncertainty": []}
+    st, prog, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_progression_create",
+        data={
+            "actor_kind": "human",
+            "arguments": {
+                "store_root": store,
+                "request_id": "je-prog-1",
+                "definition": {
+                    "label": "C Minor iiø7-V7(b9)-im6",
+                    "clock": {"space": "arrangement_qn", "length_qn": {"n": 8, "d": 1}, "pickup_qn": {"n": 0, "d": 1}},
+                    "key_regions": [
+                        {
+                            "id": "kr-1",
+                            "span_qn": [{"n": 0, "d": 1}, {"n": 8, "d": 1}],
+                            "key": {"tonic": {"step": "C", "alter": 0}, "mode": "minor"},
+                            "basis": "authored",
+                            "attribution": attr,
+                        }
+                    ],
+                    "spans": [
+                        {
+                            "span_id": "je-sp-1",
+                            "start_qn": {"n": 0, "d": 1},
+                            "end_qn": {"n": 2, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "D", "alter": 0}, "quality": "m7b5"},
+                            "function_label": "iiø7",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                        {
+                            "span_id": "je-sp-2",
+                            "start_qn": {"n": 2, "d": 1},
+                            "end_qn": {"n": 4, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "G", "alter": 0}, "quality": "7", "alterations": ["b9"]},
+                            "function_label": "V7(♭9)",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                        {
+                            "span_id": "je-sp-3",
+                            "start_qn": {"n": 4, "d": 1},
+                            "end_qn": {"n": 8, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "C", "alter": 0}, "quality": "m6"},
+                            "function_label": "im6",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                    ],
+                },
+            },
+        },
+    )
+    assert st == 200, prog
+    prog_h = prog["result"]["artifacts"]["progression"]
+
+    st, prop, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_voicing_propose",
+        data={
+            "arguments": {
+                "store_root": store,
+                "request_id": "je-voicing-1",
+                "definition": {
+                    "label": "C Minor Cadence reference",
+                    "progression": prog_h,
+                    "voicing_profiles": ["shell_3_7_plus_bass/v1", "rootless_type_a_b/v1"],
+                    "alt_voicing_rule": "b9_b13",
+                    "register_bounds": {"bass_midi": [36, 55], "comp_midi": [48, 76]},
+                },
+            }
+        },
+    )
+    assert st == 200, prop
+    assert len(prop["result"]["candidates"]) == 2
+
