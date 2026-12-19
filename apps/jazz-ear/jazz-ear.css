@@ -1,0 +1,962 @@
+/* SPDX-License-Identifier: MIT */
+/* Jazz Ear Studio — Pocket Studio layout, Roadmap DAG, Core Skills Table & Grand Staff SVG theme */
+
+.je-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.je-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.je-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.je-toolbar-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.je-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Next-Up Recommended Banner */
+.je-next-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.je-next-copy {
+  max-width: 66ch;
+  gap: 4px;
+}
+
+/* Progressive Roadmap Layout (NeetCode Roadmap + Duolingo Unit Stepping Stones) */
+.je-roadmap-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.je-roadmap-track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.je-tier-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.je-tier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.je-tier-nodes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.je-node-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.je-node-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.je-node-card[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.je-node-completed {
+  border-color: var(--ev-measurement);
+}
+
+.je-node-locked {
+  opacity: 0.72;
+  background: var(--surface-alt);
+}
+
+.je-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.je-node-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.je-node-completed .je-node-code {
+  background: var(--ev-measurement);
+}
+
+.je-node-locked .je-node-code {
+  background: var(--muted);
+}
+
+.je-node-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.28;
+}
+
+.je-node-symbols {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.je-tier-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Sticky Module Inspector Drawer */
+.je-module-drawer {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.je-unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.je-unit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
+.je-unit-row-done {
+  border-color: var(--ev-measurement);
+  background: var(--ev-measurement-bg);
+}
+
+.je-unit-row-exam {
+  border-color: var(--ev-authored);
+  background: var(--ev-authored-bg);
+}
+
+.je-unit-row-refresher {
+  border-color: var(--ev-listener);
+  background: var(--ev-listener-bg);
+}
+
+.je-unit-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.je-unit-info strong {
+  font-size: 0.92rem;
+  color: var(--heading);
+}
+
+.je-unit-info span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.je-drawer-exams {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.je-nomenclature-details,
+.je-keyboard-details,
+.je-clasp-drawer {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  padding: 10px 14px;
+}
+
+.je-nomenclature-details summary,
+.je-keyboard-details summary,
+.je-clasp-drawer summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.je-nom-dl {
+  margin-top: var(--space-3);
+}
+
+/* Practice (NeetCode Core Skills) Catalog */
+.je-filter-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.85fr 0.95fr;
+  gap: var(--space-3);
+}
+
+.je-topic-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.je-topic-group summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  cursor: pointer;
+  background: var(--surface-alt);
+  font-weight: 700;
+  color: var(--heading);
+  list-style: none;
+}
+
+.je-topic-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.je-topic-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 190px;
+}
+
+.je-topic-meter-wrap span {
+  white-space: nowrap;
+}
+
+.je-topic-meter-wrap progress.pk-meter {
+  width: 120px;
+}
+
+.je-star-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.08rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+}
+
+.je-star-btn[aria-pressed="true"] {
+  color: var(--ev-hypothesis);
+}
+
+.je-status-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.je-status-mastered {
+  background: var(--ev-measurement-bg);
+  border-color: var(--ev-measurement);
+  color: var(--ev-measurement);
+}
+
+.je-status-attempted {
+  background: var(--ev-hypothesis-bg);
+  border-color: var(--ev-hypothesis);
+  color: var(--ev-hypothesis);
+}
+
+/* Review & Completed View */
+.je-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-4);
+}
+
+.je-review-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.je-glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.je-glossary-item {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Active Ear-Training Session Player */
+.je-session-card {
+  max-width: 960px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.je-session-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.je-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
+.je-prompt-heading {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.je-transport-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.je-notation-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+
+.je-staff-wrap,
+.je-keyboard-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.je-keyboard-wrap {
+  margin-top: var(--space-2);
+}
+
+/* Grand Staff SVG Theme (auto-adapts to light & dark modes via CSS tokens!) */
+.je-staff-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 540px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.je-svg-staff-line {
+  stroke: var(--line-strong);
+  stroke-width: 1.1;
+}
+
+.je-svg-barline {
+  stroke: var(--muted);
+  stroke-width: 1.3;
+}
+
+.je-svg-brace-line {
+  stroke: var(--heading);
+  stroke-width: 2.2;
+}
+
+.je-svg-ledger {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.je-svg-stem {
+  stroke: var(--ink);
+  stroke-width: 1.35;
+}
+
+.je-svg-clef-treble {
+  fill: var(--heading);
+  font-size: 32px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.je-svg-clef-bass {
+  fill: var(--heading);
+  font-size: 27px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.je-svg-chord-sym {
+  fill: var(--heading);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: PocketText, system-ui, sans-serif;
+}
+
+.je-svg-roman-lbl {
+  fill: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: PocketText, system-ui, sans-serif;
+}
+
+.je-svg-chord-masked {
+  fill: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: PocketText, system-ui, sans-serif;
+}
+
+.je-svg-roman-masked {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: PocketText, system-ui, sans-serif;
+}
+
+.je-svg-mask-box {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+  opacity: 0.72;
+}
+
+.je-svg-mask-glyph {
+  fill: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+  font-family: Georgia, serif;
+}
+
+.je-svg-notehead {
+  stroke: var(--surface);
+  stroke-width: 0.6;
+}
+
+.je-svg-note-bass {
+  fill: var(--clay);
+}
+
+.je-svg-note-voice {
+  fill: var(--accent);
+}
+
+.je-svg-note-guide {
+  fill: var(--ev-measurement);
+}
+
+.je-svg-acc {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+/* Interactive 4-Octave Piano Keyboard SVG Theme */
+.je-keyboard-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 560px;
+}
+
+.je-key-group {
+  cursor: pointer;
+}
+
+.je-key-white {
+  fill: #fdfcf9;
+  stroke: #9aa7b2;
+  stroke-width: 1;
+}
+
+.je-key-white:hover {
+  fill: #e6eef4;
+}
+
+.je-key-black {
+  fill: #1b2d3c;
+  stroke: #0e1a24;
+  stroke-width: 1;
+}
+
+.je-key-black:hover {
+  fill: #2f4c63;
+}
+
+.je-key-hit-bass {
+  fill: var(--clay);
+}
+
+.je-key-hit-voice {
+  fill: var(--accent);
+}
+
+.je-key-hit-guide {
+  fill: var(--ev-measurement);
+}
+
+.je-key-label-c {
+  fill: #5b7082;
+  font-size: 9.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.je-key-label-active {
+  fill: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.je-key-label-black {
+  fill: var(--accent-ink);
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* Answer Choice Cards */
+.je-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.je-choice-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface-raised);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.je-choice-card:hover {
+  border-color: var(--accent);
+}
+
+.je-choice-select-btn {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.je-choice-select-btn:disabled {
+  cursor: default;
+}
+
+.je-choice-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-alt);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.je-choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+/* Compact answer-card musical notation widgets */
+.je-ls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  margin-top: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.je-ls-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-left: 1px solid var(--line-strong);
+  min-width: 46px;
+}
+
+.je-ls-first {
+  border-left: 0;
+}
+
+.je-ls-sym {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.15;
+}
+
+.je-ls-rom {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.je-poly-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.je-poly-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  line-height: 1.12;
+}
+
+.je-poly-top {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.je-poly-bar {
+  width: 100%;
+  height: 2px;
+  background: var(--heading);
+  margin: 2px 0;
+}
+
+.je-poly-bot {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--clay);
+}
+
+.je-poly-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.82rem;
+}
+
+.je-stack-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 36px;
+  flex-shrink: 0;
+}
+
+.je-stack-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.je-stack-soprano {
+  background: var(--ev-measurement-bg);
+  color: var(--ev-measurement);
+  border: 1px solid var(--ev-measurement);
+}
+
+.je-stack-bass {
+  background: var(--clay-soft);
+  color: var(--clay);
+  border: 1px solid var(--clay);
+}
+
+.je-deg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.je-deg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.je-deg-alt {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.je-mini-staff-svg {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin-top: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.je-mini-clef {
+  fill: var(--heading);
+  font-size: 22px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.je-mini-acc {
+  fill: var(--heading);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.je-mini-target-ring {
+  fill: none;
+  stroke: var(--ev-measurement);
+  stroke-width: 1.25;
+}
+
+.je-choice-symbol {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.25;
+}
+
+.je-choice-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.je-choice-correct {
+  border-color: var(--ev-measurement);
+  background: var(--ev-measurement-bg);
+}
+
+.je-choice-wrong {
+  border-color: var(--clay);
+  background: var(--clay-soft);
+}
+
+/* Feedback & Dual Explanation Box */
+.je-feedback-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1.5px solid var(--ev-measurement);
+  background: var(--ev-measurement-bg);
+}
+
+.je-feedback-wrong {
+  border-color: var(--clay);
+  background: var(--clay-soft);
+}
+
+.je-barry-note {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+/* Clasp Drawer & Session Summary */
+.je-clasp-inner {
+  margin-top: var(--space-3);
+}
+
+.je-clasp-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.je-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.je-summary-stage {
+  padding: var(--space-4) 0;
+}
+
+.je-summary-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--ev-measurement);
+  background: var(--ev-measurement-bg);
+}
+
+.je-summary-title {
+  font-size: 1.45rem;
+}
+
+@media (max-width: 940px) {
+  .je-toolbar-controls,
+  .je-roadmap-layout,
+  .je-filter-grid,
+  .je-clasp-controls {
+    grid-template-columns: 1fr;
+  }
+  .je-tier-nodes,
+  .je-choices-grid {
+    grid-template-columns: 1fr;
+  }
+  .je-module-drawer {
+    position: static;
+  }
+}

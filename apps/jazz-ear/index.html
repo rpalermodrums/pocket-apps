@@ -1,0 +1,515 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jazz Ear Studio — Pocket Studio</title>
+  <link rel="icon" href="/pip.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./jazz-ear.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip the Pocket field mouse">
+      <div class="pk-topbar-title">
+        <strong>Jazz Ear Studio</strong>
+        <span>Progressive Ear Training · Standard Jazz Notation · Core Skills</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav" aria-label="Pocket apps">
+      <a class="pk-nav-link" href="/">App Shelf</a>
+      <a class="pk-nav-link" href="/apps/aural-lens/">AURAL Lens</a>
+      <a class="pk-nav-link" href="/apps/harmony-bench/">Harmony Bench</a>
+      <a class="pk-nav-link" href="/apps/jazz-ear/" aria-current="page">Jazz Ear</a>
+      <a class="pk-nav-link" href="/apps/stem-bench/">Stem &amp; DSP</a>
+      <a class="pk-nav-link" href="/apps/pad-kit/">Pad Slicer</a>
+      <a class="pk-nav-link" href="/apps/explorer/">Explorer</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell">
+    <section class="je-hero">
+      <div>
+        <p class="pk-eyebrow">6th-Diminished &amp; Functional Jazz Theory · Standard Nomenclature</p>
+        <h1>Jazz Ear Studio</h1>
+        <p class="pk-lead">
+          Progress through an 8-module ear-training roadmap with end-of-module capstones and cumulative
+          refreshers, review completed units with SM-2 spaced repetition, or drill any of 40 core jazz
+          skills directly with standard chord symbols, Roman numerals, and Grand Staff engraving.
+        </p>
+      </div>
+      <div class="pk-row">
+        <span class="pk-pill pk-pill-authored">authored curriculum</span>
+        <span class="pk-pill pk-pill-measurement">spelled staff &amp; SM-2</span>
+        <span class="pk-pill pk-pill-listener">human listening</span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="pk-alert" role="alert" hidden></div>
+
+    <!-- Studio Navigation & Audio/Key Controls -->
+    <section class="pk-panel je-toolbar" aria-label="Studio navigation and preferences">
+      <div class="je-toolbar-top">
+        <div class="pk-seg-group" role="tablist" aria-label="Jazz Ear views">
+          <button type="button" class="pk-seg-btn" id="tab-roadmap" data-view="roadmap" aria-pressed="true">
+            1. Roadmap
+          </button>
+          <button type="button" class="pk-seg-btn" id="tab-practice" data-view="practice" aria-pressed="false">
+            2. Practice (Core Skills)
+          </button>
+          <button type="button" class="pk-seg-btn" id="tab-review" data-view="review" aria-pressed="false">
+            3. Review &amp; Completed
+          </button>
+          <button type="button" class="pk-seg-btn" id="tab-session" data-view="session" aria-pressed="false" hidden>
+            Active Drill
+          </button>
+        </div>
+
+        <div class="pk-row je-kpi-strip">
+          <span class="pk-pill" id="kpi-modules">0 / 8 modules</span>
+          <span class="pk-pill pk-pill-measurement" id="kpi-skills">0 / 40 core skills</span>
+          <span class="pk-pill pk-pill-hypothesis" id="kpi-streak">Streak: 0</span>
+          <span class="pk-pill pk-pill-listener" id="kpi-clasp">Clasp: checking…</span>
+        </div>
+      </div>
+
+      <div class="je-toolbar-controls">
+        <label class="pk-field">
+          Instrument Timbre
+          <select id="pref-timbre" class="pk-select">
+            <option value="rhodes" selected>Warm Electric Piano + Upright Bass</option>
+            <option value="piano">Studio Acoustic Piano + Upright Bass</option>
+          </select>
+        </label>
+
+        <label class="pk-field">
+          Key Center Scope
+          <select id="pref-key" class="pk-select">
+            <option value="adaptive" selected>Adaptive by Difficulty</option>
+            <option value="all">All 12 Concert Keys</option>
+            <option value="C">Concert C</option>
+            <option value="F">Concert F</option>
+            <option value="Bb">Concert B♭</option>
+            <option value="Eb">Concert E♭</option>
+            <option value="Ab">Concert A♭</option>
+            <option value="Db">Concert D♭</option>
+            <option value="Gb">Concert G♭</option>
+            <option value="B">Concert B</option>
+            <option value="E">Concert E</option>
+            <option value="A">Concert A</option>
+            <option value="D">Concert D</option>
+            <option value="G">Concert G</option>
+          </select>
+        </label>
+
+        <label class="pk-field">
+          Roadmap Unlock Mode
+          <select id="pref-unlock" class="pk-select">
+            <option value="linear" selected>Guided Linear Progression</option>
+            <option value="unlocked">Free-Roam (Unlock All Modules for Review)</option>
+          </select>
+        </label>
+
+        <label class="pk-field">
+          Auto-Play Audio on Prompt
+          <select id="pref-autoplay" class="pk-select">
+            <option value="on" selected>Enabled</option>
+            <option value="off">Manual Play Only</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 1: PROGRESSIVE ROADMAP (DUOLINGO x NEETCODE ROADMAP)          -->
+    <!-- ================================================================== -->
+    <section id="view-roadmap" class="je-view">
+      <div class="pk-panel je-next-banner">
+        <div class="pk-stack je-next-copy">
+          <span class="pk-eyebrow" id="next-eyebrow">Recommended Next Step</span>
+          <h2 id="next-title">M1 · Consonant &amp; Guide Intervals in Key</h2>
+          <p class="pk-muted pk-no-margin" id="next-subtitle">
+            Complete all 4 lessons in a module to unlock its Capstone Exam; score ≥ 80% to unlock the next module and cumulative refresher.
+          </p>
+        </div>
+        <div class="pk-row">
+          <button type="button" class="pk-btn" id="continue-path-btn">Continue Path →</button>
+          <button type="button" class="pk-btn pk-btn-secondary" id="global-refresher-btn">
+            Cumulative Refresher
+          </button>
+        </div>
+      </div>
+
+      <div class="je-roadmap-layout">
+        <div class="je-roadmap-track" id="roadmap-track" aria-label="Linear module progression roadmap"></div>
+
+        <aside class="pk-panel je-module-drawer" id="module-drawer" aria-live="polite">
+          <div class="pk-between">
+            <span class="pk-eyebrow" id="drawer-tier">Tier I · Foundations</span>
+            <span class="pk-pill" id="drawer-status">Unlocked</span>
+          </div>
+          <h2 id="drawer-title">M1 · Intervals &amp; Core Chord Qualities</h2>
+          <p class="pk-muted" id="drawer-desc"></p>
+
+          <div class="pk-stack">
+            <div class="pk-between">
+              <span class="pk-eyebrow">Module Completion</span>
+              <span class="pk-muted mono" id="drawer-progress-label">0 / 5 units</span>
+            </div>
+            <progress id="drawer-progress-bar" class="pk-meter pk-meter-measurement" value="0" max="100"></progress>
+          </div>
+
+          <div class="pk-stack">
+            <h3>Sequential Lessons</h3>
+            <div id="drawer-lessons" class="je-unit-list"></div>
+          </div>
+
+          <div class="pk-stack je-drawer-exams">
+            <h3>Module Capstone &amp; Cumulative Refresher</h3>
+            <div id="drawer-exams" class="je-unit-list"></div>
+          </div>
+
+          <details class="je-nomenclature-details">
+            <summary>Standard Nomenclature &amp; Symbols in This Module</summary>
+            <dl class="pk-dl je-nom-dl" id="drawer-nomenclature"></dl>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 2: CORE SKILLS PRACTICE CATALOG (NEETCODE PRACTICE VIEW)      -->
+    <!-- ================================================================== -->
+    <section id="view-practice" class="je-view" hidden>
+      <div class="pk-stat-grid je-practice-stats">
+        <div class="pk-stat-tile">
+          <span class="pk-stat-label">Core Skills Mastered</span>
+          <span class="pk-stat-val" id="stat-total-mastered">0 / 40</span>
+          <progress id="meter-total-mastered" class="pk-meter pk-meter-measurement" value="0" max="40"></progress>
+        </div>
+        <div class="pk-stat-tile">
+          <span class="pk-stat-label">Foundation</span>
+          <span class="pk-stat-val pk-delta-pos" id="stat-easy-mastered">0 / 11</span>
+          <progress id="meter-easy-mastered" class="pk-meter pk-meter-measurement" value="0" max="11"></progress>
+        </div>
+        <div class="pk-stat-tile">
+          <span class="pk-stat-label">Intermediate</span>
+          <span class="pk-stat-val" id="stat-med-mastered">0 / 20</span>
+          <progress id="meter-med-mastered" class="pk-meter pk-meter-hypothesis" value="0" max="20"></progress>
+        </div>
+        <div class="pk-stat-tile">
+          <span class="pk-stat-label">Advanced</span>
+          <span class="pk-stat-val pk-delta-neg" id="stat-hard-mastered">0 / 9</span>
+          <progress id="meter-hard-mastered" class="pk-meter pk-meter-clay" value="0" max="9"></progress>
+        </div>
+        <div class="pk-stat-tile">
+          <span class="pk-stat-label">Lifetime Accuracy</span>
+          <span class="pk-stat-val" id="stat-lifetime-acc">—</span>
+          <span class="pk-muted" id="stat-total-answered">0 questions graded</span>
+        </div>
+      </div>
+
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <div>
+            <h2>Core Skills Practice Catalog</h2>
+            <p class="pk-muted pk-no-margin">
+              Jump directly into any individual ear-training skill regardless of Roadmap position. Master a skill by scoring ≥ 80% on a drill set.
+            </p>
+          </div>
+          <div class="pk-row">
+            <div class="pk-seg-group" role="group" aria-label="Catalog grouping">
+              <button type="button" class="pk-seg-btn" id="group-by-topic-btn" aria-pressed="true">Grouped by Topic</button>
+              <button type="button" class="pk-seg-btn" id="flat-table-btn" aria-pressed="false">Flat Table</button>
+            </div>
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" id="random-skill-btn">
+              Pick Random Filtered Skill
+            </button>
+          </div>
+        </div>
+
+        <div class="je-filter-grid">
+          <label class="pk-field">
+            Search symbols or concepts
+            <input type="search" id="skill-search" class="pk-input" placeholder="e.g. m7♭5, Drop-2, UST, Enclosure, Rootless, Coltrane…">
+          </label>
+          <label class="pk-field">
+            Topic Domain
+            <select id="skill-topic-filter" class="pk-select">
+              <option value="">All 8 Topics</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            Difficulty
+            <select id="skill-diff-filter" class="pk-select">
+              <option value="">All Difficulties</option>
+              <option value="Foundation">Foundation</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </label>
+          <label class="pk-field">
+            Status
+            <select id="skill-status-filter" class="pk-select">
+              <option value="">All Statuses</option>
+              <option value="mastered">Mastered (✓)</option>
+              <option value="attempted">In Progress (◐)</option>
+              <option value="todo">Unattempted (○)</option>
+              <option value="due">SM-2 Due Now</option>
+              <option value="starred">Starred (★)</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="practice-catalog-body" class="pk-stack"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 3: REVIEW & COMPLETED MODULES                                 -->
+    <!-- ================================================================== -->
+    <section id="view-review" class="je-view" hidden>
+      <div class="pk-panel pk-stack">
+        <div class="pk-between">
+          <div>
+            <h2>Completed Modules &amp; Spaced-Repetition Review</h2>
+            <p class="pk-muted pk-no-margin">
+              Keep completed modules, capstones, and learned skills fresh with targeted SM-2 weak-spot sessions and cumulative refreshers.
+            </p>
+          </div>
+          <div class="pk-row">
+            <button type="button" class="pk-btn" id="smart-review-btn">
+              Practice SM-2 Weak-Spot &amp; Due Queue (10 Q)
+            </button>
+            <button type="button" class="pk-btn pk-btn-secondary" id="review-cumulative-btn">
+              Cumulative Refresher (Completed Path)
+            </button>
+          </div>
+        </div>
+
+        <div class="pk-stat-grid">
+          <div class="pk-stat-tile">
+            <span class="pk-stat-label">Completed Modules</span>
+            <span class="pk-stat-val" id="rev-mod-count">0 / 8</span>
+          </div>
+          <div class="pk-stat-tile">
+            <span class="pk-stat-label">Lessons Passed</span>
+            <span class="pk-stat-val" id="rev-lesson-count">0 / 32</span>
+          </div>
+          <div class="pk-stat-tile">
+            <span class="pk-stat-label">Skills Due for SM-2 Review</span>
+            <span class="pk-stat-val" id="rev-due-count">0</span>
+          </div>
+          <div class="pk-stat-tile">
+            <span class="pk-stat-label">Refresher Quizzes Completed</span>
+            <span class="pk-stat-val" id="rev-refresher-count">0</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="pk-section pk-stack">
+        <div class="pk-between">
+          <h2>Completed &amp; Active Module Review Deck</h2>
+          <div class="pk-row">
+            <button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" id="reset-progress-btn">
+              Reset Local Progress
+            </button>
+          </div>
+        </div>
+        <div id="completed-modules-grid" class="je-review-grid"></div>
+      </section>
+
+      <section class="pk-section pk-panel pk-stack">
+        <div class="pk-between">
+          <div>
+            <h2>Standard Jazz Nomenclature &amp; 6th-Diminished Bridge Reference</h2>
+            <p class="pk-muted pk-no-margin">
+              Every question uses standard bandstand &amp; conservatory symbols while connecting under the hood to 6th-diminished and symmetric voice leading.
+            </p>
+          </div>
+          <span class="pk-pill pk-pill-authored">reference guide</span>
+        </div>
+        <div id="reference-glossary" class="je-glossary-grid"></div>
+      </section>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 4: ACTIVE EAR-TRAINING SESSION PLAYER                         -->
+    <!-- ================================================================== -->
+    <section id="view-session" class="je-view" hidden>
+      <div class="pk-panel pk-stack je-session-card">
+        <div class="je-session-header">
+          <div class="pk-row">
+            <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" id="exit-session-btn">
+              ← Exit Drill
+            </button>
+            <div>
+              <span class="pk-eyebrow" id="session-mode-eyebrow">Lesson Drill</span>
+              <h2 id="session-title">M1 · Consonant &amp; Guide Intervals</h2>
+            </div>
+          </div>
+          <div class="pk-row">
+            <span class="pk-pill" id="session-counter-pill">Question 1 of 6</span>
+            <span class="pk-pill pk-pill-measurement" id="session-score-pill">Score: 0 / 0</span>
+            <span class="pk-pill pk-pill-warn" id="session-retry-pill" hidden>Retry Queue</span>
+          </div>
+        </div>
+
+        <progress id="session-progress" class="pk-meter" value="0" max="100"></progress>
+
+        <!-- Active Question Body -->
+        <div id="question-stage" class="pk-stack">
+          <div class="je-prompt-box">
+            <div class="pk-between">
+              <span class="pk-pill pk-pill-authored" id="q-topic-pill">Intervals</span>
+              <span class="pk-pill" id="q-key-pill">Key of C</span>
+            </div>
+            <h3 class="je-prompt-heading" id="q-prompt-title">Identify the chord quality</h3>
+            <p class="pk-muted pk-no-margin" id="q-prompt-context"></p>
+          </div>
+
+          <div class="je-transport-bar" role="toolbar" aria-label="Ear-training audio playback controls">
+            <button type="button" class="pk-btn" id="play-prompt-btn">
+              ▶ Play Prompt (Space)
+            </button>
+            <button type="button" class="pk-btn pk-btn-secondary" id="play-slow-btn">
+              ♬ Slow / Rolled Voices (S)
+            </button>
+            <button type="button" class="pk-btn pk-btn-secondary" id="play-anchor-btn">
+              ⚓ Play Tonic I Anchor (T)
+            </button>
+            <button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" id="toggle-hint-btn">
+              Show Ear Hint (H)
+            </button>
+          </div>
+
+          <div id="q-hint-box" class="pk-notice" hidden></div>
+
+          <!-- Grand Staff & Interactive Reference Keyboard -->
+          <div class="je-notation-stage">
+            <div class="pk-between">
+              <span class="pk-eyebrow">Standard Grand Staff Notation</span>
+              <span class="pk-muted" id="staff-caption">Tonic anchor shown · Mystery measure unmasks after you answer</span>
+            </div>
+            <div id="staff-container" class="je-staff-wrap"></div>
+
+            <details class="je-keyboard-details" open>
+              <summary>Interactive Reference Keyboard (click any key to audition pitch; highlights target on answer)</summary>
+              <div id="keyboard-container" class="je-keyboard-wrap"></div>
+            </details>
+          </div>
+
+          <!-- Standard Nomenclature Answer Choices -->
+          <div class="pk-stack">
+            <div class="pk-between">
+              <span class="pk-eyebrow" id="choices-heading-label">Select Standard Symbol / Analysis (Keys 1–4)</span>
+              <span class="pk-muted" id="choice-audition-hint" hidden>Click "▶ Hear" on any option below to compare sonorities side-by-side</span>
+            </div>
+            <div id="choices-grid" class="je-choices-grid" role="group" aria-label="Answer options"></div>
+          </div>
+
+          <!-- Post-Answer Dual Analysis Banner -->
+          <div id="feedback-box" class="je-feedback-box" hidden>
+            <div class="pk-between">
+              <strong id="feedback-verdict">Correct!</strong>
+              <span class="pk-pill pk-pill-measurement" id="feedback-sm2-pill">SM-2 Ease 2.60</span>
+            </div>
+            <p class="pk-no-margin" id="feedback-standard"></p>
+            <p class="pk-no-margin je-barry-note" id="feedback-barry"></p>
+            <div class="pk-row">
+              <button type="button" class="pk-btn" id="next-question-btn">Next Question (Enter) →</button>
+            </div>
+          </div>
+
+          <!-- Pocket Clasp Reference Synth & Human Listening Report Integration -->
+          <details class="je-clasp-drawer" id="clasp-drawer">
+            <summary>
+              Pocket Clasp Reference Audition &amp; Human Listening Log (<code>pocket.harmony</code> · <code>pocket.practice-feedback/v2</code>)
+            </summary>
+            <div class="pk-stack je-clasp-inner">
+              <p class="pk-muted pk-no-margin">
+                Render this exercise's harmonic progression through Pocket's deterministic NumPy/SciPy reference synthesizer
+                (comparing <code>shell_3_7_plus_bass/v1</code> vs. <code>rootless_type_a_b/v1</code>) and optionally record an
+                attributed human listening note in your workspace store.
+              </p>
+              <div class="je-clasp-controls">
+                <label class="pk-field">
+                  Workspace
+                  <select id="clasp-ws-select" class="pk-select"></select>
+                </label>
+                <label class="pk-field">
+                  Store folder
+                  <input type="text" id="clasp-store-root" class="pk-input" value="jazz-ear-store">
+                </label>
+                <label class="pk-field">
+                  Listener name
+                  <input type="text" id="clasp-actor" class="pk-input" value="Musician">
+                </label>
+              </div>
+              <div class="pk-row">
+                <button type="button" class="pk-btn pk-btn-secondary pk-btn-sm" id="clasp-render-btn">
+                  Synthesize Clasp Reference WAVs
+                </button>
+                <span class="pk-muted" id="clasp-render-status"></span>
+              </div>
+
+              <div id="clasp-preview-area" class="pk-stack" hidden>
+                <div id="clasp-candidates-row" class="pk-row"></div>
+                <audio id="clasp-audio" controls preload="metadata"></audio>
+                <label class="pk-field">
+                  Human listening observation (never auto-saved from playback)
+                  <textarea id="clasp-fb-note" class="pk-textarea" rows="2" placeholder="e.g., Rootless A/B voice-leading keeps the V7alt tritone smooth in Eb."></textarea>
+                </label>
+                <label class="je-check-row">
+                  <input type="checkbox" id="clasp-fb-confirm">
+                  I listened to this Clasp reference synthesis preview.
+                </label>
+                <div class="pk-row">
+                  <button type="button" class="pk-btn pk-btn-sm" id="clasp-save-fb-btn">
+                    Save pocket.practice-feedback/v2
+                  </button>
+                  <span class="pk-muted mono" id="clasp-fb-status"></span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Session Completion Summary -->
+        <div id="session-summary" class="pk-stack je-summary-stage" hidden>
+          <div class="je-summary-hero">
+            <span class="pk-eyebrow" id="sum-eyebrow">Session Complete</span>
+            <h3 class="je-summary-title" id="sum-heading">90% Accuracy — Unit Mastered!</h3>
+            <p class="pk-muted pk-no-margin" id="sum-message"></p>
+          </div>
+
+          <div class="pk-stat-grid">
+            <div class="pk-stat-tile">
+              <span class="pk-stat-label">First-Try Accuracy</span>
+              <span class="pk-stat-val" id="sum-accuracy">0%</span>
+            </div>
+            <div class="pk-stat-tile">
+              <span class="pk-stat-label">Questions Completed</span>
+              <span class="pk-stat-val" id="sum-total">0</span>
+            </div>
+            <div class="pk-stat-tile">
+              <span class="pk-stat-label">Status</span>
+              <span class="pk-stat-val" id="sum-verdict">Passed</span>
+            </div>
+          </div>
+
+          <div class="pk-row">
+            <button type="button" class="pk-btn" id="sum-next-btn">Continue Roadmap →</button>
+            <button type="button" class="pk-btn pk-btn-secondary" id="sum-retry-btn">Practice Fresh Seed</button>
+            <button type="button" class="pk-btn pk-btn-ghost" id="sum-back-btn">Back to Overview</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

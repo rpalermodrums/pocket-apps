@@ -1,0 +1,9 @@
+{
+  "schema": "pocket.clasp-app/v1",
+  "title": "Jazz Ear Studio",
+  "description": "Progressive jazz ear-training roadmap, module capstone and cumulative refresher quizzes, completed-module review deck, and filterable core-skills practice catalog with standard jazz nomenclature and Grand Staff notation.",
+  "entry": "index.html",
+  "version": "0.2.0",
+  "badge": "Official",
+  "domains": ["harmony", "midi", "practice"]
+}

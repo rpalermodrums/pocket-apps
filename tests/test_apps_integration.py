@@ -90,7 +90,7 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
     st, info, _ = _call(server, "/clasp/v1/info")
     assert st == 200
     app_ids = {a["app_id"] for a in info["apps"]}
-    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "pad-kit", "stem-bench"}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "stem-bench"}
 
     for app_id in sorted(app_ids):
         st, html, hdrs = _call(server, f"/apps/{app_id}/")
@@ -556,3 +556,131 @@ def test_pad_kit_create_transform_and_playable_export(clasp_with_apps):
     # Stream exported zone WAV via Clasp
     st, zbytes, zhdrs = _call(server, "/clasp/v1/workspace/media/exports/kit-1/media/zone-1.wav")
     assert st == 200 and len(zbytes) > 44 and zhdrs["Content-Type"] == "audio/wav"
+
+
+def test_jazz_ear_assets_and_clasp_reference_bridge(clasp_with_apps):
+    server, _ = clasp_with_apps
+    for asset in ("app.js", "theory.mjs", "curriculum.mjs", "notation.mjs", "audio.mjs", "jazz-ear.css"):
+        st_a, body_a, _ = _call(server, f"/apps/jazz-ear/{asset}")
+        assert st_a == 200 and len(body_a) > 100, asset
+        assert b" style=" not in body_a, f"Inline style found in jazz-ear/{asset}"
+
+    store = "jazz-ear-store"
+    attr = {"actor": "Musician", "actor_kind": "human", "statement": "C Minor iiø7-V7(b9)-im6", "uncertainty": []}
+    st, prog, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_progression_create",
+        data={
+            "actor_kind": "human",
+            "arguments": {
+                "store_root": store,
+                "request_id": "je-prog-1",
+                "definition": {
+                    "label": "C Minor iiø7-V7(b9)-im6",
+                    "clock": {"space": "arrangement_qn", "length_qn": {"n": 8, "d": 1}, "pickup_qn": {"n": 0, "d": 1}},
+                    "key_regions": [
+                        {
+                            "id": "kr-1",
+                            "span_qn": [{"n": 0, "d": 1}, {"n": 8, "d": 1}],
+                            "key": {"tonic": {"step": "C", "alter": 0}, "mode": "minor"},
+                            "basis": "authored",
+                            "attribution": attr,
+                        }
+                    ],
+                    "spans": [
+                        {
+                            "span_id": "je-sp-1",
+                            "start_qn": {"n": 0, "d": 1},
+                            "end_qn": {"n": 2, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "D", "alter": 0}, "quality": "m7b5"},
+                            "function_label": "iiø7",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                        {
+                            "span_id": "je-sp-2",
+                            "start_qn": {"n": 2, "d": 1},
+                            "end_qn": {"n": 4, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "G", "alter": 0}, "quality": "7", "alterations": ["b9"]},
+                            "function_label": "V7(♭9)",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                        {
+                            "span_id": "je-sp-3",
+                            "start_qn": {"n": 4, "d": 1},
+                            "end_qn": {"n": 8, "d": 1},
+                            "chord": {"kind": "chord", "root": {"step": "C", "alter": 0}, "quality": "m6"},
+                            "function_label": "im6",
+                            "basis": "authored",
+                            "attribution": attr,
+                        },
+                    ],
+                },
+            },
+        },
+    )
+    assert st == 200, prog
+    prog_h = prog["result"]["artifacts"]["progression"]
+
+    st, prop, _ = _call(
+        server,
+        "/clasp/v1/providers/harmony_voicing_propose",
+        data={
+            "arguments": {
+                "store_root": store,
+                "request_id": "je-voicing-1",
+                "definition": {
+                    "label": "C Minor Cadence reference",
+                    "progression": prog_h,
+                    "voicing_profiles": ["shell_3_7_plus_bass/v1", "rootless_type_a_b/v1"],
+                    "alt_voicing_rule": "b9_b13",
+                    "register_bounds": {"bass_midi": [36, 55], "comp_midi": [48, 76]},
+                },
+            }
+        },
+    )
+    assert st == 200, prop
+    assert len(prop["result"]["candidates"]) == 2
+
+    # Verify canonical bebop passing-tone placement (cs-33) and stale-question Clasp guard in app.js
+    import shutil
+
+    app_js_src = (REPO_ROOT / "apps" / "jazz-ear" / "app.js").read_text(encoding="utf-8")
+    assert "activeQuestionToken()" in app_js_src
+    assert "claspRenderSeq" in app_js_src
+    assert "state.claspState.questionToken !== expectedToken" in app_js_src
+
+    node_bin = shutil.which("node") or "/opt/homebrew/bin/node"
+    if Path(node_bin).is_file():
+        curr_uri = (REPO_ROOT / "apps" / "jazz-ear" / "curriculum.mjs").as_uri()
+        theory_uri = (REPO_ROOT / "apps" / "jazz-ear" / "theory.mjs").as_uri()
+        script = f"""
+        import {{ generateQuestionForSkill }} from {json.dumps(curr_uri)};
+        import {{ formatPitch }} from {json.dumps(theory_uri)};
+
+        // Reviewer repro: seed 8 in C Major starts on E4 (degree 3) -> must insert A–Ab–G (NOT E–Eb–D!)
+        const q8 = generateQuestionForSkill("cs-33", 8, {{ keyId: "C" }});
+        const names8 = q8.staffBars[0].melodyNotes.map(formatPitch);
+        if (names8.join(",") !== "E4,D4,C4,B3,A3,A♭3,G3,F3") {{
+          throw new Error("Unexpected seed-8 line: " + names8.join(","));
+        }}
+
+        // Across 64 seeds, 1-chromatic lines must always insert Ab (Major 6->b6->5) or B natural (Dominant 1->7->b7) in C,
+        // and all 4 choice previews must produce distinct pitch sequences.
+        for (let seed = 1; seed <= 64; seed++) {{
+          const q = generateQuestionForSkill("cs-33", seed, {{ keyId: "C" }});
+          const sigs = new Set(q.choices.map((c) => JSON.stringify(c.previewEvents.slice(1).map((e) => e.pitches[0].midi))));
+          if (sigs.size !== 4) throw new Error("Choice collision at seed " + seed);
+          const ans = q.choices.find((c) => c.id === q.correctChoiceId);
+          if (ans.id === "1") {{
+            const pcs = new Set(q.staffBars[0].melodyNotes.map((p) => p.pc));
+            const isDom = q.promptTitle.includes("Mixolydian");
+            if (isDom && (!pcs.has(11) || !pcs.has(10))) throw new Error("Missing 1-7-b7 passing tone at seed " + seed);
+            if (!isDom && !pcs.has(8)) throw new Error("Missing 6-b6-5 passing tone at seed " + seed);
+          }}
+        }}
+        """
+        proc = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr
+
