@@ -90,7 +90,7 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
     st, info, _ = _call(server, "/clasp/v1/info")
     assert st == 200
     app_ids = {a["app_id"] for a in info["apps"]}
-    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "stem-bench"}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "set-audit", "stem-bench"}
 
     for app_id in sorted(app_ids):
         st, html, hdrs = _call(server, f"/apps/{app_id}/")

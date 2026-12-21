@@ -1,0 +1,124 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set Audit & Seam Workbench — Pocket Apps</title>
+  <link rel="stylesheet" href="./pocket-ui.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="pk-topbar">
+    <a class="pk-topbar-brand" href="/">
+      <img src="/pip.svg" alt="Pip">
+      <div class="pk-topbar-title">
+        <strong>Set Audit &amp; Seam Workbench</strong>
+        <span>5-Axis Post-Render Triage &amp; Trim Scratchpad</span>
+      </div>
+    </a>
+    <nav class="pk-topbar-nav">
+      <a class="pk-nav-link" href="/">← Back to App Shelf</a>
+    </nav>
+  </header>
+
+  <main class="pk-shell pk-stack">
+    <div>
+      <p class="pk-eyebrow">Set Domain · Clasp v1 · Read-Only Triage</p>
+      <h1>5-Axis Set Render Audit &amp; Seam Inspector</h1>
+      <p class="pk-lead">
+        Run <code>set_render_audit</code> via Clasp or load an existing <code>audit.json</code>, audition
+        flagged transitions directly from the rendered master WAV, and export reviewable
+        <code>phase_trim_ms</code> / <code>beat_shift</code> overrides without mutating audio.
+      </p>
+    </div>
+
+    <div id="error" class="pk-alert" role="alert" hidden></div>
+
+    <section class="pk-panel pk-stack">
+      <div class="pk-row">
+        <input id="build-dir" class="pk-input pk-grow" placeholder="build_dir (containing build_manifest.json)">
+        <input id="audition-dir" class="pk-input pk-grow" placeholder="audition_dir (containing audition_plan.json)">
+        <select id="rhythm-profile" class="pk-select">
+          <option value="four_on_floor">four_on_floor</option>
+          <option value="dnb_twostep">dnb_twostep</option>
+          <option value="broken_beat">broken_beat</option>
+          <option value="ambient_coda">ambient_coda</option>
+        </select>
+        <button type="button" id="run-audit-btn" class="pk-btn">Run 5-Axis Audit</button>
+      </div>
+      <div class="pk-row">
+        <label class="pk-label" for="json-file">Or load audit JSON:</label>
+        <input type="file" id="json-file" accept=".json,application/json">
+        <label class="pk-label" for="wav-select">Master audio (Clasp):</label>
+        <select id="wav-select" class="pk-select pk-grow"></select>
+      </div>
+    </section>
+
+    <section id="summary-section" class="sa-grid-4" hidden>
+      <div class="sa-kpi"><div class="sa-kpi-label">Opener Beat-1</div><div id="kpi-opener" class="sa-kpi-val">—</div></div>
+      <div class="sa-kpi"><div class="sa-kpi-label">Hard Regressions</div><div id="kpi-hard" class="sa-kpi-val">—</div></div>
+      <div class="sa-kpi"><div class="sa-kpi-label">Advisory Checks</div><div id="kpi-adv" class="sa-kpi-val">—</div></div>
+      <div class="sa-kpi"><div class="sa-kpi-label">Body RMS Spread</div><div id="kpi-rms" class="sa-kpi-val">—</div></div>
+    </section>
+
+    <section id="player-section" class="pk-panel sa-player-bar" hidden>
+      <strong id="now-playing">Master Render</strong>
+      <audio id="player" controls class="pk-grow"></audio>
+    </section>
+
+    <section id="tracks-section" class="pk-panel pk-stack" hidden>
+      <h2>1. Spine Tracks &amp; Declarative Trim Scratchpad</h2>
+      <div class="sa-scroll">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Track</th>
+              <th>Kick / Drift</th>
+              <th>16th [P, H]</th>
+              <th>Clap Aln</th>
+              <th>RMS</th>
+              <th>Status</th>
+              <th>phase_trim_ms</th>
+              <th>beat_shift</th>
+            </tr>
+          </thead>
+          <tbody id="tracks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="transitions-section" class="pk-panel pk-stack" hidden>
+      <h2>2. Transitions &amp; Seam Audition</h2>
+      <div class="sa-scroll">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Slots</th>
+              <th>Mode</th>
+              <th>Overlap</th>
+              <th>Punch Lag</th>
+              <th>Dip / Sub Dip</th>
+              <th>Status</th>
+              <th>Audition</th>
+            </tr>
+          </thead>
+          <tbody id="transitions-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="trims-section" class="pk-panel pk-stack" hidden>
+      <div class="pk-row">
+        <h2 class="pk-grow">3. Reviewable Trim JSON Export</h2>
+        <button type="button" id="copy-trims-btn" class="pk-btn">Copy JSON</button>
+      </div>
+      <pre id="trims-output" class="sa-pre"></pre>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
