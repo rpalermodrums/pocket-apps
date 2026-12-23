@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Set Audit & Seam Workbench — Pocket Apps</title>
+  <title>Set Audit &amp; Seam Workbench — Pocket Apps</title>
   <link rel="stylesheet" href="./pocket-ui.css">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -27,9 +27,9 @@
       <p class="pk-eyebrow">Set Domain · Clasp v1 · Read-Only Triage</p>
       <h1>5-Axis Set Render Audit &amp; Seam Inspector</h1>
       <p class="pk-lead">
-        Run <code>set_render_audit</code> via Clasp or load an existing <code>audit.json</code>, audition
-        flagged transitions directly from the rendered master WAV, and export reviewable
-        <code>phase_trim_ms</code> / <code>beat_shift</code> overrides without mutating audio.
+        Run <code>set_render_audit</code> via Clasp or load an existing <code>audit.json</code> /
+        <code>build_manifest.json</code>, audition flagged transitions directly from the rendered master WAV,
+        and export reviewable <code>phase_trim_ms</code> / <code>beat_shift</code> overrides without mutating audio.
       </p>
     </div>
 
@@ -38,21 +38,24 @@
     <section class="pk-panel pk-stack">
       <div class="pk-row">
         <input id="build-dir" class="pk-input pk-grow" placeholder="build_dir (containing build_manifest.json)">
-        <input id="audition-dir" class="pk-input pk-grow" placeholder="audition_dir (containing audition_plan.json)">
-        <select id="rhythm-profile" class="pk-select">
-          <option value="four_on_floor">four_on_floor</option>
-          <option value="dnb_twostep">dnb_twostep</option>
-          <option value="broken_beat">broken_beat</option>
-          <option value="ambient_coda">ambient_coda</option>
+        <input id="audition-dir" class="pk-input pk-grow" placeholder="audition_dir (optional if co-located or WAV selected)">
+        <select id="rhythm-profile" class="pk-select" aria-label="Rhythm profile">
+          <option value="auto">auto (Auto 16-Step 4/4 + 2-Step + Half-Time)</option>
+          <option value="four_on_floor">four_on_floor (4/4 Kick &amp; 2/4 Backbeat)</option>
+          <option value="dnb_twostep">dnb_twostep (2-Step / Jungle / DnB)</option>
+          <option value="broken_beat">broken_beat (Syncopated / Broken Beat)</option>
+          <option value="halftime_beat3">halftime_beat3 (Half-Time Beat-3 Backbeat)</option>
+          <option value="ambient_coda">ambient_coda (Beatless / Ambient Coda)</option>
         </select>
         <button type="button" id="run-audit-btn" class="pk-btn">Run 5-Axis Audit</button>
       </div>
       <div class="pk-row">
-        <label class="pk-label" for="json-file">Or load audit JSON:</label>
+        <label class="pk-label" for="json-file">Or load audit / manifest JSON:</label>
         <input type="file" id="json-file" accept=".json,application/json">
         <label class="pk-label" for="wav-select">Master audio (Clasp):</label>
         <select id="wav-select" class="pk-select pk-grow"></select>
       </div>
+      <p id="report-meta" class="sa-meta" hidden></p>
     </section>
 
     <section id="summary-section" class="sa-grid-4" hidden>
@@ -75,6 +78,7 @@
             <tr>
               <th>#</th>
               <th>Track</th>
+              <th>Profile</th>
               <th>Kick / Drift</th>
               <th>16th [P, H]</th>
               <th>Clap Aln</th>
@@ -82,6 +86,7 @@
               <th>Status</th>
               <th>phase_trim_ms</th>
               <th>beat_shift</th>
+              <th>Proposal Basis</th>
             </tr>
           </thead>
           <tbody id="tracks-tbody"></tbody>
@@ -110,9 +115,29 @@
       </div>
     </section>
 
+    <section id="aux-section" class="pk-panel pk-stack" hidden>
+      <h2>3. Aux &amp; Weave Layers</h2>
+      <div class="sa-scroll">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Layer</th>
+              <th>Lane</th>
+              <th>Stretch</th>
+              <th>Bump / Peak</th>
+              <th>Status</th>
+              <th>Audition</th>
+            </tr>
+          </thead>
+          <tbody id="aux-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="trims-section" class="pk-panel pk-stack" hidden>
       <div class="pk-row">
-        <h2 class="pk-grow">3. Reviewable Trim JSON Export</h2>
+        <h2 class="pk-grow">4. Reviewable Trim JSON Export</h2>
         <button type="button" id="copy-trims-btn" class="pk-btn">Copy JSON</button>
       </div>
       <pre id="trims-output" class="sa-pre"></pre>
