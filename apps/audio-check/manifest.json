@@ -3,7 +3,7 @@
   "title": "Audio Identity Checker",
   "description": "Minimal MIT-licensed starter micro-app showing how to list workspace recordings, inspect SHA-256 byte identities and stream audio via Clasp.",
   "entry": "index.html",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "badge": "Example",
   "domains": [
     "audio"

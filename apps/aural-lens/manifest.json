@@ -3,7 +3,7 @@
   "title": "AURAL Lens",
   "description": "Zoomable multi-lane .aural evidence workbench: paginated spectral bands (v1/v2), loudness, dropouts, before/after A/B contrast probes, groove feel, live SQLite query/detail inspector, chords, passages and edition diffs.",
   "entry": "index.html",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "badge": "Official",
   "domains": [
     "audio"

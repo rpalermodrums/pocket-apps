@@ -3,7 +3,7 @@
   "title": "Sample Zone & Pad Slicer",
   "description": "Zoomable waveform with draggable integer-frame handles, opt-in attack hypotheses, 16 choke-group pads, 16th/triplet groove sequencer with swing & velocity, immutable revision studio and bit-exact Drum Rack exports.",
   "entry": "index.html",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "badge": "Official",
   "domains": [
     "sample",

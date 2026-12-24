@@ -3,7 +3,7 @@
   "title": "Harmony & Voicing Bench",
   "description": "Author rational-time chord progressions, compare deterministic voicing profiles on a pitch canvas, audition NumPy/SciPy reference audio and record attributed human listening notes.",
   "entry": "index.html",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "badge": "Official",
   "domains": [
     "harmony",
