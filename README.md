@@ -20,6 +20,7 @@ evidence storage flow through Clasp on `127.0.0.1`.
 | [**Sample Zone & Pad Slicer**](apps/pad-kit/) | Zoomable waveform with draggable integer-frame handles, opt-in deterministic attack hypotheses (`audio_hypotheses`), up to 16 pads with live choke groups, 16th/triplet rational-time groove sequencer with swing & velocity cycling, immutable revision studio (`sample_material_replace_pattern` & `shift`/`duplicate`/`reassign`/`delete` transforms) and bit-exact Drum Rack exports (`playable_export`) | `sample`, `audio` |
 | [**Contract Explorer**](apps/explorer/) | Browse every installed Pocket provider by domain, inspect live Draft 2020-12 strict input schemas, run workspace-scoped test calls, inspect `pocket.error/v3` refusals and view the gateway audit log | `capability`, `artifact` |
 | [**Audio Identity Checker**](apps/audio-check/) | Minimal ~50-line starter template showing how to list workspace audio, hash exact bytes via `identify_audio` and stream local audio | `audio` |
+| [**Set Audit & Seam Workbench**](apps/set-audit/) | 5-axis post-render DJ set triage (`set_render_audit`) with `auto` / `halftime_beat3` / 2-step rhythm profiles: inspect kick/hat 16th-note phase, beat-1 clap parity, transition lags/dips, audition seam windows over Clasp, and export reviewable `phase_trim_ms`/`beat_shift` JSON | `set`, `audio` |
 
 ## Quick start
 
@@ -31,7 +32,7 @@ git clone https://github.com/rpalermodrums/pocket-apps.git
 pocket clasp --workspace ./my-music --apps-dir ./pocket-apps/apps --port 0
 ```
 
-Open the printed `http://127.0.0.1:<port>/` URL in your browser to see all seven
+Open the printed `http://127.0.0.1:<port>/` URL in your browser to see all eight
 apps on the Clasp App Shelf.
 
 You can also mount any single micro-app on its own — every app folder is

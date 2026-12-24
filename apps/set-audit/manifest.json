@@ -1,0 +1,12 @@
+{
+  "schema": "pocket.clasp-app/v1",
+  "title": "Set Audit & Seam Workbench",
+  "description": "5-axis post-render DJ set triage with auto/2-step/half-time rhythm profiles: inspect 16th-note phase, beat-1 clap parity, seam lags/dips, audition transitions over Clasp, and export reviewable trim JSON.",
+  "entry": "index.html",
+  "version": "0.2.0",
+  "badge": "Set Lab",
+  "domains": [
+    "set",
+    "audio"
+  ]
+}

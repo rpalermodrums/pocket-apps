@@ -13,7 +13,6 @@ import wave
 from pathlib import Path
 
 import pytest
-
 from pocket_music.clasp import (
     ClaspConfig,
     ClaspWorkspace,
@@ -90,7 +89,7 @@ def test_all_external_apps_discovered_and_served_standalone(clasp_with_apps):
     st, info, _ = _call(server, "/clasp/v1/info")
     assert st == 200
     app_ids = {a["app_id"] for a in info["apps"]}
-    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "stem-bench"}
+    assert app_ids == {"audio-check", "aural-lens", "explorer", "harmony-bench", "jazz-ear", "pad-kit", "set-audit", "stem-bench"}
 
     for app_id in sorted(app_ids):
         st, html, hdrs = _call(server, f"/apps/{app_id}/")
@@ -683,4 +682,316 @@ def test_jazz_ear_assets_and_clasp_reference_bridge(clasp_with_apps):
         """
         proc = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, proc.stderr
+
+
+def test_set_audit_workbench_security_schemas_and_clasp_audit(clasp_with_apps):
+    import shutil
+
+    server, ws = clasp_with_apps
+
+    manifest = json.loads((REPO_ROOT / "apps" / "set-audit" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["version"] == "0.2.0"
+
+    for asset in ("index.html", "app.js", "style.css"):
+        st_a, body_a, _ = _call(server, f"/apps/set-audit/{asset}")
+        assert st_a == 200 and len(body_a) > 100, asset
+        assert b" style=" not in body_a, f"Inline style attribute found in set-audit/{asset}"
+        assert b"http://" not in body_a, f"External URL in set-audit/{asset}"
+        assert b"https://" not in body_a, f"External URL in set-audit/{asset}"
+
+    html_src = (REPO_ROOT / "apps" / "set-audit" / "index.html").read_text(encoding="utf-8")
+    app_src = (REPO_ROOT / "apps" / "set-audit" / "app.js").read_text(encoding="utf-8")
+    for profile in ("auto", "four_on_floor", "dnb_twostep", "broken_beat", "halftime_beat3", "ambient_coda"):
+        assert f'value="{profile}"' in html_src
+        assert f'"{profile}"' in app_src
+
+    # Strict DOM XSS & CSP guard: zero innerHTML/outerHTML/insertAdjacentHTML or element.style mutations
+    for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", ".style."):
+        assert forbidden not in app_src, f"Forbidden DOM pattern {forbidden!r} in set-audit/app.js"
+
+    # Headless Node ESM verification of DOM XSS safety, schema normalization, seam timestamps & stale-Clasp guard
+    node_bin = shutil.which("node") or "/opt/homebrew/bin/node"
+    if Path(node_bin).is_file():
+        stub_client = "data:text/javascript," + (
+            "export%20class%20ClaspClient%20%7B%20static%20fromDocument()%20%7B%20return%20new%20ClaspClient()%3B%20%7D%20%7D"
+        )
+        patched_js = app_src.replace('"/clasp/v1/client.mjs"', json.dumps(stub_client))
+        mod_url = "data:text/javascript;base64," + __import__("base64").b64encode(patched_js.encode("utf-8")).decode("ascii")
+        script = f"""
+        const mod = await import({json.dumps(mod_url)});
+        const {{ RHYTHM_PROFILES, makeBeatToSec, normalizeReport, classifyTrackSeverity, initSetAuditApp }} = mod;
+
+        // 1. Rhythm profiles include auto & halftime_beat3
+        const profVals = RHYTHM_PROFILES.map((p) => p.value);
+        for (const expected of ["auto", "four_on_floor", "dnb_twostep", "broken_beat", "halftime_beat3", "ambient_coda"]) {{
+          if (!profVals.includes(expected)) throw new Error("Missing profile: " + expected);
+        }}
+
+        // 2. Both 0-based outgoing_index and 1-based outgoing_slot_index + swap_sec and beat-to-sec timestamps
+        const norm0 = normalizeReport({{
+          tempo_bpm: 120,
+          tracks: [
+            {{ index: 0, label: "Deck A", arr_start_beat: 0, arr_end_beat: 64, rhythm_profile: "auto", grid: {{ twostep_bar1_locked: true }}, flags: ["PUNCH_BIN=4"] }},
+            {{ index: 1, label: "Deck B", arr_start_beat: 48, arr_end_beat: 112, rhythm_profile: "halftime_beat3", grid: {{ halftime_beat3_backbeat: true }}, flags: ["CLAP_FLIP(aligned=0.45,grid=0.45)"] }},
+          ],
+          transitions: [
+            {{ transition_id: "T01", outgoing_index: 0, incoming_index: 1, transition_mode: "sculpt", swap_sec: 28.0 }},
+          ],
+        }});
+        if (norm0.transitions[0].outgoing_slot_index !== 1 || norm0.transitions[0].incoming_slot_index !== 2) {{
+          throw new Error("0-based outgoing_index failed to normalize to 1..2");
+        }}
+        // Beat 48 at 120 BPM => overlap_start_sec = 24.0s, explicit swap_sec = 28.0s
+        if (Math.abs(norm0.transitions[0].overlap_start_sec - 24.0) > 1e-6 || Math.abs(norm0.transitions[0].swap_sec - 28.0) > 1e-6) {{
+          throw new Error("Unexpected seam/swap timestamps: " + JSON.stringify(norm0.transitions[0]));
+        }}
+        // Syncopated auto 2-step PUNCH_BIN and halftime_beat3 CLAP_FLIP must grade as advisory (sa-warn), not hard (sa-hard)
+        if (classifyTrackSeverity(norm0.tracks[0]) !== "sa-warn") throw new Error("Expected sa-warn for auto 2-step PUNCH_BIN");
+        if (classifyTrackSeverity(norm0.tracks[1]) !== "sa-warn") throw new Error("Expected sa-warn for halftime_beat3 CLAP_FLIP");
+
+        // 3. Missing audition_plan.json: standalone build_manifest.json synthesizes playable transition seams via tempo_curve
+        const manifestOnly = normalizeReport({{
+          schema: "pocket.set-build/v1",
+          tempo_curve: [[0, 120], [64, 128]],
+          slots: [
+            {{ index: 1, label: "Opener", arr_start_beat: 0, arr_end_beat: 64 }},
+            {{ index: 2, label: "Peak", arr_start_beat: 48, arr_end_beat: 128, transition_mode: "blend" }},
+          ],
+        }});
+        if (!manifestOnly.synthesized_transitions || manifestOnly.transitions.length !== 1) {{
+          throw new Error("Expected synthesized transition when audition_plan.json is missing");
+        }}
+        const b2s = makeBeatToSec({{ tempo_curve: [[0, 120], [64, 128]] }});
+        if (Math.abs(manifestOnly.transitions[0].seam_sec - b2s(48)) > 1e-6) {{
+          throw new Error("Expected piecewise glide beat-to-sec seam timestamp");
+        }}
+
+        // 4. Full mock DOM + XSS trap (throws if innerHTML is ever touched) + stale async Clasp response guard
+        class FakeNode {{
+          constructor(tag) {{
+            this.tagName = tag.toUpperCase();
+            this.className = "";
+            this.hidden = false;
+            this.disabled = false;
+            this.value = "";
+            this.type = "";
+            this.step = "";
+            this.src = "";
+            this.readyState = 1;
+            this.currentTime = 0;
+            this.files = [];
+            this._text = "";
+            this.children = [];
+            this.attrs = new Map();
+            this.listeners = new Map();
+          }}
+          set innerHTML(_v) {{ throw new Error("XSS VIOLATION: innerHTML setter invoked"); }}
+          get textContent() {{
+            if (this.children.length === 0) return this._text;
+            return this._text + this.children.map((c) => c.textContent).join("");
+          }}
+          set textContent(v) {{
+            this._text = String(v ?? "");
+            this.children = [];
+          }}
+          setAttribute(k, v) {{ this.attrs.set(k, String(v)); }}
+          append(...nodes) {{
+            for (const n of nodes) {{
+              if (typeof n === "string") {{
+                const t = new FakeNode("#text");
+                t._text = n;
+                this.children.push(t);
+              }} else if (n) {{
+                this.children.push(n);
+              }}
+            }}
+          }}
+          replaceChildren(...nodes) {{
+            this.children = [];
+            this._text = "";
+            this.append(...nodes);
+          }}
+          addEventListener(ev, fn) {{
+            const arr = this.listeners.get(ev) || [];
+            arr.push(fn);
+            this.listeners.set(ev, arr);
+          }}
+          removeEventListener(ev, fn) {{
+            const arr = this.listeners.get(ev) || [];
+            this.listeners.set(ev, arr.filter((f) => f !== fn));
+          }}
+          async dispatch(ev) {{
+            for (const fn of [...(this.listeners.get(ev) || [])]) {{
+              await fn();
+            }}
+          }}
+          play() {{ return Promise.resolve(); }}
+        }}
+
+        const byId = new Map();
+        for (const id of [
+          "error", "build-dir", "audition-dir", "rhythm-profile", "run-audit-btn",
+          "json-file", "wav-select", "report-meta", "summary-section", "player-section",
+          "tracks-section", "transitions-section", "aux-section", "trims-section",
+          "player", "now-playing", "tracks-tbody", "transitions-tbody", "aux-tbody",
+          "trims-output", "copy-trims-btn", "kpi-opener", "kpi-hard", "kpi-adv", "kpi-rms"
+        ]) {{
+          byId.set(id, new FakeNode("div"));
+        }}
+        const fakeDoc = {{
+          createElement: (tag) => new FakeNode(tag),
+          getElementById: (id) => byId.get(id) || null,
+        }};
+
+        let resolveInFlight;
+        let claspCallCount = 0;
+        const fakeClasp = {{
+          listFiles: async () => ({{ entries: [{{ path: "renders/full_set_render.wav" }}] }}),
+          providerSchema: async () => ({{ input_schema: {{ required: ["build_dir"] }} }}),
+          mediaUrl: (p) => "/clasp/v1/workspace/media/" + encodeURIComponent(p),
+          call: (_name, _args) => {{
+            claspCallCount += 1;
+            return new Promise((res) => {{ resolveInFlight = res; }});
+          }},
+        }};
+
+        initSetAuditApp(fakeDoc, fakeClasp);
+        await new Promise((r) => setTimeout(r, 10));
+
+        byId.get("build-dir").value = "set_build";
+        byId.get("rhythm-profile").value = "auto";
+
+        // Start Clasp request #1 and simulate double-click while in flight
+        const click1 = byId.get("run-audit-btn").dispatch("click");
+        const click2 = byId.get("run-audit-btn").dispatch("click");
+        await new Promise((r) => setTimeout(r, 10));
+        if (claspCallCount !== 1) throw new Error("Double-click guard failed: count=" + claspCallCount);
+
+        // Load untrusted XSS JSON file while Clasp request #1 is still in flight
+        const xssPayload = "<img src=x onerror=alert(1)>";
+        byId.get("json-file").files = [{{
+          text: async () => JSON.stringify({{
+            schema: "pocket.set-render-audit/v1",
+            rhythm_profile: "auto",
+            wav_path: "/tmp/renders/full_set_render.wav",
+            opener_ok: true,
+            tracks: [{{ index: 1, label: xssPayload, flags: [xssPayload] }}],
+            transitions: [{{ id: xssPayload, outgoing_index: 0, incoming_index: 1, swap_sec: 12.5, flags: [xssPayload] }}],
+            proposed_trims: [{{ slot_index: 1, label: xssPayload, phase_trim_ms: 6.5, beat_shift: 0, reasons: [xssPayload] }}],
+          }}),
+        }}];
+        await byId.get("json-file").dispatch("change");
+
+        // Resolve stale Clasp request #1 late — must NOT overwrite loaded JSON report!
+        resolveInFlight({{
+          schema: "pocket.set-render-audit/v1",
+          rhythm_profile: "four_on_floor",
+          opener_ok: false,
+          tracks: [{{ index: 1, label: "STALE_CLASP_RESPONSE", flags: [] }}],
+          transitions: [],
+        }});
+        await click1;
+        await click2;
+
+        const renderedTrackRow = byId.get("tracks-tbody").children[0].textContent;
+        if (renderedTrackRow.includes("STALE_CLASP_RESPONSE") || !renderedTrackRow.includes(xssPayload)) {{
+          throw new Error("Stale Clasp response overwrote newer JSON load: " + renderedTrackRow);
+        }}
+
+        // Verify Play Seam auto-matches full_set_render.wav in workspace and seeks to swap_sec - 2.0s
+        const seamBtn = byId.get("transitions-tbody").children[0].children[7].children[0].children[0];
+        await seamBtn.dispatch("click");
+        if (Math.abs(byId.get("player").currentTime - 10.5) > 1e-6) {{
+          throw new Error("Expected seek to 10.5s, got " + byId.get("player").currentTime);
+        }}
+        """
+        proc = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr
+
+    # Live Clasp end-to-end provider call when set_render_audit is available in installed Pocket
+    st_p, provs, _ = _call(server, "/clasp/v1/providers?domain=set")
+    assert st_p == 200
+    prov_names = {p["name"] for p in provs.get("providers", [])}
+    if "set_render_audit" in prov_names:
+        build_dir = ws / "set_build"
+        aud_dir = ws / "set_audition"
+        (build_dir / "Samples" / "Imported").mkdir(parents=True)
+        aud_dir.mkdir(parents=True)
+        clip_a = _write_groove_wav(build_dir / "Samples" / "Imported" / "slot1.wav", sample_rate=44100, duration_s=12.0)
+        clip_b = _write_groove_wav(build_dir / "Samples" / "Imported" / "slot2.wav", sample_rate=44100, duration_s=12.0)
+        master_wav = _write_groove_wav(aud_dir / "full_set_render.wav", sample_rate=44100, duration_s=20.0)
+        (build_dir / "build_manifest.json").write_text(
+            json.dumps(
+                {
+                    "schema": "pocket.set-build/v1",
+                    "tempo_bpm": 120.0,
+                    "tempo_curve": [[0.0, 120.0], [40.0, 120.0]],
+                    "slots": [
+                        {
+                            "index": 1,
+                            "label": "Opener 4x4",
+                            "collected_file": f"Samples/Imported/{clip_a.name}",
+                            "native_bpm": 120.0,
+                            "source_start_sec": 0.0,
+                            "loop_start_beat": 0.0,
+                            "arr_start_beat": 0.0,
+                            "arr_end_beat": 24.0,
+                            "overlap_from_prev": 0.0,
+                        },
+                        {
+                            "index": 2,
+                            "label": "Halftime Groove",
+                            "collected_file": f"Samples/Imported/{clip_b.name}",
+                            "native_bpm": 120.0,
+                            "source_start_sec": 0.0,
+                            "loop_start_beat": 0.0,
+                            "arr_start_beat": 16.0,
+                            "arr_end_beat": 40.0,
+                            "overlap_from_prev": 8.0,
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        (aud_dir / "audition_plan.json").write_text(
+            json.dumps(
+                {
+                    "full_set_render_path": str(master_wav),
+                    "transitions": [
+                        {
+                            "transition_id": "T01",
+                            "outgoing_slot_index": 1,
+                            "incoming_slot_index": 2,
+                            "transition_mode": "sculpt",
+                            "overlap_beats": [16.0, 24.0],
+                            "swap_beat": 20.0,
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        for prof in ("auto", "halftime_beat3"):
+            st_audit, audit_res, _ = _call(
+                server,
+                "/clasp/v1/providers/set_render_audit",
+                data={
+                    "arguments": {
+                        "build_dir": "set_build",
+                        "audition_dir": "set_audition",
+                        "rhythm_profile": prof,
+                    }
+                },
+            )
+            assert st_audit == 200, audit_res
+            assert audit_res["result"]["schema"] == "pocket.set-render-audit/v1"
+            assert audit_res["result"]["rhythm_profile"] == prof
+        st_m, chunk_m, hdrs_m = _call(
+            server,
+            "/clasp/v1/workspace/media/set_audition/full_set_render.wav",
+            headers={"Range": "bytes=0-43"},
+        )
+        assert st_m == 206 and len(chunk_m) == 44 and hdrs_m["Content-Type"] == "audio/wav"
+
 
