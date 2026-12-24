@@ -2,6 +2,16 @@
 
 All notable changes to **Pocket-Apps** are documented in this file.
 
+## 0.3.0
+
+Adds two new zero-build MIT studio workbenches over [Pocket](https://github.com/rpalermodrums/pocket)'s loopback **Clasp** (`pocket.clasp/v1`) gateway and aligns all eight app manifests to `0.3.0`.
+
+### Micro-applications (`apps/`)
+
+- **`jazz-ear` (`0.3.0`, #3):** Progressive 8-module jazz ear-training studio with end-of-module capstone exams, cumulative interleaved refreshers, SM-2 spaced-repetition review deck, 40-skill filterable Core Skills catalog grounded in sixth-diminished & functional harmony, Grand Staff SVG notation, and Clasp reference synthesis audition.
+- **`set-audit` (`0.3.0`, #4):** Five-axis post-render DJ set triage and seam workbench (`set_render_audit`, `check_seam_energy`) with `four_on_floor` / `auto` / `halftime_beat3` / `broken_2step` / `amen_jungle` / `ambient_beatless` rhythm profiles, 16-step kick/hat phase polar views, Beat-1 clap parity diagnostics, synced Clasp seam audition, and reviewable `phase_trim_ms` / `beat_shift` JSON export.
+- **`aural-lens`, `stem-bench`, `pad-kit`, `harmony-bench`, `explorer`, `audio-check` (`0.3.0`):** Shared `pocket-ui.css` archival tokens and manifest alignment across all eight micro-applications.
+
 ## 0.2.0
 
 First tagged release (`v0.2.0`) of the MIT-licensed reference micro-application suite for Pocket's loopback-only **Clasp** (`pocket.clasp/v1`) gateway (`127.0.0.1`). Every app runs with zero build step, zero external CDNs, and zero direct Python imports.

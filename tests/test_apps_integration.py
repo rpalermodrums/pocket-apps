@@ -690,7 +690,7 @@ def test_set_audit_workbench_security_schemas_and_clasp_audit(clasp_with_apps):
     server, ws = clasp_with_apps
 
     manifest = json.loads((REPO_ROOT / "apps" / "set-audit" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.2.0"
+    assert manifest["version"] == "0.3.0"
 
     for asset in ("index.html", "app.js", "style.css"):
         st_a, body_a, _ = _call(server, f"/apps/set-audit/{asset}")

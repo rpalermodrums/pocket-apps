@@ -3,7 +3,7 @@
   "title": "Stem & DSP Workbench",
   "description": "Bounded integer-frame EQ & Mid/Side carving with attack-snapping, live synced A/B Web Audio audition deck, real-time Original-vs-Derivative FFT overlay, quantized pre-roll slice warping, layer audits and offline SAM Audio.",
   "entry": "index.html",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "badge": "Official",
   "domains": [
     "audio",
