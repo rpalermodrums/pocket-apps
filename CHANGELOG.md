@@ -2,6 +2,14 @@
 
 All notable changes to **Pocket-Apps** are documented in this file.
 
+## Unreleased
+
+### Micro-applications (`apps/`)
+
+- **`set-audit`:** New **A/B/C/D Station Audition Lab**. Load an audition manifest (`{ set_title, overall_prompt?, stations: [{ id, title, time_range, context_note?, recommended_option?, options: [{ key, label, description?, audio_path }] }] }`) by pasting JSON, picking a file, or opening `?audition_lab=<same-origin path>`. Switching candidates with the `A`–`D` buttons or keys `1`–`4` keeps the exact playhead position and play/pause state. Winners, per-station notes and overall notes persist in `localStorage`, and **Copy Decisions Markdown** exports a deterministic summary. Standard flagged-transition reviews gain a per-seam listener verdict/notes column and the same Markdown export. Deep links gain `audition_lab` (alias `audition_plan`), `station`/`option` (`A`–`D`, first candidate to hear) and `mode=abx` (blind compare: labels hidden until a winner is picked); `?transition=` row focus now works.
+- **`pad-kit`:** Deep-link parsing (`workspace`, `source`, `store_root`, `slices`, `detect`) moved into the DOM-free `query.mjs` so it can be unit tested.
+- **Tests:** Headless Node tests under `tests/js/` (run with `node --test tests/js/`, also wrapped by pytest).
+
 ## 0.3.0
 
 Adds two new zero-build MIT studio workbenches over [Pocket](https://github.com/rpalermodrums/pocket)'s loopback **Clasp** (`pocket.clasp/v1`) gateway and aligns all eight app manifests to `0.3.0`.

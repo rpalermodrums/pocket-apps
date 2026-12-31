@@ -692,7 +692,7 @@ def test_set_audit_workbench_security_schemas_and_clasp_audit(clasp_with_apps):
     manifest = json.loads((REPO_ROOT / "apps" / "set-audit" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["version"] == "0.3.0"
 
-    for asset in ("index.html", "app.js", "style.css"):
+    for asset in ("index.html", "app.js", "audition.mjs", "audition-lab.mjs", "style.css"):
         st_a, body_a, _ = _call(server, f"/apps/set-audit/{asset}")
         assert st_a == 200 and len(body_a) > 100, asset
         assert b" style=" not in body_a, f"Inline style attribute found in set-audit/{asset}"
@@ -707,7 +707,9 @@ def test_set_audit_workbench_security_schemas_and_clasp_audit(clasp_with_apps):
 
     # Strict DOM XSS & CSP guard: zero innerHTML/outerHTML/insertAdjacentHTML or element.style mutations
     for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", ".style."):
-        assert forbidden not in app_src, f"Forbidden DOM pattern {forbidden!r} in set-audit/app.js"
+        for asset in ("app.js", "audition.mjs", "audition-lab.mjs"):
+            src = (REPO_ROOT / "apps" / "set-audit" / asset).read_text(encoding="utf-8")
+            assert forbidden not in src, f"Forbidden DOM pattern {forbidden!r} in set-audit/{asset}"
 
     # Headless Node ESM verification of DOM XSS safety, schema normalization, seam timestamps & stale-Clasp guard
     node_bin = shutil.which("node") or "/opt/homebrew/bin/node"
@@ -716,6 +718,10 @@ def test_set_audit_workbench_security_schemas_and_clasp_audit(clasp_with_apps):
             "export%20class%20ClaspClient%20%7B%20static%20fromDocument()%20%7B%20return%20new%20ClaspClient()%3B%20%7D%20%7D"
         )
         patched_js = app_src.replace('"/clasp/v1/client.mjs"', json.dumps(stub_client))
+        for sibling in ("audition.mjs", "audition-lab.mjs"):
+            patched_js = patched_js.replace(
+                f'"./{sibling}"', json.dumps((REPO_ROOT / "apps" / "set-audit" / sibling).as_uri())
+            )
         mod_url = "data:text/javascript;base64," + __import__("base64").b64encode(patched_js.encode("utf-8")).decode("ascii")
         script = f"""
         const mod = await import({json.dumps(mod_url)});

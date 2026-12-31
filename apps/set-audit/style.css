@@ -111,3 +111,51 @@
 .sa-scroll {
   overflow-x: auto;
 }
+
+.sa-focus-row {
+  outline: 2px solid var(--pk-accent, #8b432e);
+  outline-offset: -2px;
+}
+
+.sa-lab-textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+.sa-lab-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+.sa-lab-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  text-align: left;
+  white-space: normal;
+}
+.sa-lab-option[aria-pressed="true"],
+.sa-lab-station[aria-pressed="true"] {
+  outline: 2px solid var(--pk-accent, #8b432e);
+  outline-offset: 2px;
+}
+.sa-lab-key {
+  font-size: 1.1rem;
+}
+.sa-lab-desc {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+.sa-lab-player {
+  width: 100%;
+}
+.sa-seam-note {
+  width: 10rem;
+  font-size: 0.76rem;
+}
+.sa-toast {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #15803d;
+}

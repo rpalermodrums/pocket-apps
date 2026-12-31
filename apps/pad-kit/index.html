@@ -32,12 +32,11 @@
   <main class="pk-shell">
     <section class="pad-header">
       <div>
-        <p class="pk-eyebrow">Playable Sample Zones · Bit-Exact Slicing</p>
-        <h1>Sample Zone &amp; Pad Slicer</h1>
+        <p class="pk-eyebrow">Sample Slicing · Bit-Exact Pad Kit</p>
+        <h1>Slice to Drum Rack</h1>
         <p class="pk-lead">
-          Zoom into waveforms, drag exact integer frame bounds <code>[start_frame, end_frame)</code>,
-          overlay opt-in transient hypotheses, assign choke groups, program rational-time grooves with
-          velocity dynamics, and manage immutable revisions &amp; Drum Rack exports.
+          Zoom into waveforms, drag exact sample bounds, overlay transient markers, assign choke groups,
+          sketch grooves with swing and velocity, and export non-destructive Drum Rack kits without touching your source audio.
         </p>
       </div>
       <div class="pk-row">
@@ -105,7 +104,7 @@
 
         <div class="pad-onset-bar">
           <div class="pk-row">
-            <button type="button" id="detect-attacks-btn" class="pk-btn pk-btn-secondary pk-btn-sm">Detect Attack Hypotheses (audio_hypotheses)</button>
+            <button type="button" id="detect-attacks-btn" class="pk-btn pk-btn-secondary pk-btn-sm" title="Runs audio_hypotheses to mark transient candidates">Detect Transients</button>
             <label class="pad-inline-field" id="onset-thresh-wrap" hidden>
               Min strength
               <input type="range" id="onset-thresh" min="0.05" max="0.85" step="0.05" value="0.25">
