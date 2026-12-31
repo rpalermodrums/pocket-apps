@@ -14,7 +14,7 @@
       <img src="/pip.svg" alt="Pip">
       <div class="pk-topbar-title">
         <strong>Set Audit &amp; Seam Workbench</strong>
-        <span>5-Axis Post-Render Triage &amp; Trim Scratchpad</span>
+        <span>5-Axis Triage · A/B/C/D Station Audition</span>
       </div>
     </a>
     <nav class="pk-topbar-nav">
@@ -24,12 +24,11 @@
 
   <main class="pk-shell pk-stack">
     <div>
-      <p class="pk-eyebrow">Set Domain · Clasp v1 · Read-Only Triage</p>
-      <h1>5-Axis Set Render Audit &amp; Seam Inspector</h1>
+      <p class="pk-eyebrow">DJ Set Review · Read-Only Listening Bench</p>
+      <h1>Audit Mix Seams &amp; Transitions</h1>
       <p class="pk-lead">
-        Run <code>set_render_audit</code> via Clasp or load an existing <code>audit.json</code> /
-        <code>build_manifest.json</code>, audition flagged transitions directly from the rendered master WAV,
-        and export reviewable <code>phase_trim_ms</code> / <code>beat_shift</code> overrides without mutating audio.
+        Check kick phase, beat-1 clap alignment, transition energy, and loudness across your rendered set.
+        Audition flagged seams directly from the master WAV and export reviewable trim overrides without touching your audio.
       </p>
     </div>
 
@@ -56,6 +55,48 @@
         <select id="wav-select" class="pk-select pk-grow"></select>
       </div>
       <p id="report-meta" class="sa-meta" hidden></p>
+    </section>
+
+    <section id="audition-lab" class="pk-panel pk-stack" aria-labelledby="audition-lab-heading">
+      <h2 id="audition-lab-heading">A/B/C/D Station Audition Lab</h2>
+      <p class="pk-lead">
+        Compare up to four candidates per station at the same bar. Paste an audition manifest, load it from the JSON picker
+        above, or open this page with <code>?audition_lab=&lt;same-origin path&gt;</code>. Picks and notes stay in this browser.
+      </p>
+      <label class="pk-label" for="audition-json">Audition manifest JSON</label>
+      <textarea id="audition-json" class="pk-input sa-lab-textarea" rows="4" spellcheck="false" placeholder='{ "set_title": "...", "stations": [ { "id": "S1", "title": "...", "time_range": "0:00-1:00", "options": [ { "key": "A", "label": "...", "audio_path": "renders/a.wav" } ] } ] }'></textarea>
+      <div class="pk-row">
+        <button type="button" id="audition-load-btn" class="pk-btn">Load Audition Manifest</button>
+      </div>
+
+      <div id="audition-workspace" class="pk-stack" hidden>
+        <div>
+          <h3 id="audition-title"></h3>
+          <p id="audition-prompt" class="sa-meta" hidden></p>
+        </div>
+        <nav id="audition-stations" class="sa-btn-group" aria-label="Stations"></nav>
+        <div class="pk-stack">
+          <h3 id="audition-station-title"></h3>
+          <p id="audition-station-meta" class="sa-meta"></p>
+          <p id="audition-station-note" hidden></p>
+        </div>
+        <div id="audition-options" class="sa-lab-options" role="group" aria-label="Candidates (keys 1–4)"></div>
+        <audio id="audition-player" controls class="sa-lab-player"></audio>
+        <div class="pk-row">
+          <button type="button" id="audition-winner-btn" class="pk-btn" aria-pressed="false">Pick winner</button>
+          <span class="sa-meta">Shortcuts: <kbd>1</kbd>–<kbd>4</kbd> switch A–D at the same playhead position.</span>
+        </div>
+        <label class="pk-label" for="audition-notes">Station notes</label>
+        <textarea id="audition-notes" class="pk-input" rows="3"></textarea>
+        <label class="pk-label" for="audition-overall-notes">Overall set notes</label>
+        <textarea id="audition-overall-notes" class="pk-input" rows="3"></textarea>
+        <div class="pk-row">
+          <button type="button" id="audition-copy-btn" class="pk-btn">Copy Decisions Markdown</button>
+          <span id="audition-progress" class="sa-meta"></span>
+          <span id="audition-toast" class="sa-toast" role="status" aria-live="polite" hidden></span>
+        </div>
+        <pre id="audition-preview" class="sa-pre" aria-label="Decisions Markdown preview"></pre>
+      </div>
     </section>
 
     <section id="summary-section" class="sa-grid-4" hidden>
@@ -108,6 +149,7 @@
               <th>Dip / Sub Dip</th>
               <th>Status</th>
               <th>Audition</th>
+              <th>Listener Review</th>
             </tr>
           </thead>
           <tbody id="transitions-tbody"></tbody>
@@ -135,9 +177,20 @@
       </div>
     </section>
 
+    <section id="review-section" class="pk-panel pk-stack" hidden>
+      <div class="pk-row">
+        <h2 class="pk-grow">4. Seam Review Decisions</h2>
+        <button type="button" id="review-copy-btn" class="pk-btn">Copy Decisions Markdown</button>
+        <span id="review-toast" class="sa-toast" role="status" aria-live="polite" hidden></span>
+      </div>
+      <label class="pk-label" for="review-overall-notes">Overall set notes</label>
+      <textarea id="review-overall-notes" class="pk-input" rows="2"></textarea>
+      <pre id="review-output" class="sa-pre" aria-label="Seam review Markdown preview"></pre>
+    </section>
+
     <section id="trims-section" class="pk-panel pk-stack" hidden>
       <div class="pk-row">
-        <h2 class="pk-grow">4. Reviewable Trim JSON Export</h2>
+        <h2 class="pk-grow">5. Reviewable Trim JSON Export</h2>
         <button type="button" id="copy-trims-btn" class="pk-btn">Copy JSON</button>
       </div>
       <pre id="trims-output" class="sa-pre"></pre>

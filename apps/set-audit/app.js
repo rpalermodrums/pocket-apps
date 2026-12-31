@@ -1,5 +1,28 @@
 /* SPDX-License-Identifier: MIT */
 import { ClaspClient } from "/clasp/v1/client.mjs";
+import {
+  SEAM_VERDICTS,
+  formatSeamReviewMarkdown,
+  isAuditionManifest,
+  readStoredJson,
+  sanitizeSeamReviewState,
+  seamReviewStorageKey,
+  updateSeamReview,
+  writeStoredJson,
+} from "./audition.mjs";
+import { initAuditionLab } from "./audition-lab.mjs";
+
+export {
+  AUDITION_OPTION_KEYS,
+  auditionStorageKey,
+  computeOptionSwitch,
+  formatAuditionDecisionsMarkdown,
+  formatSeamReviewMarkdown,
+  isAuditionManifest,
+  normalizeAuditionManifest,
+  optionKeyForShortcut,
+  resolveAuditionLabUrl,
+} from "./audition.mjs";
 
 export const RHYTHM_PROFILES = Object.freeze([
   Object.freeze({ value: "auto", label: "auto (Auto 16-Step 4/4 + 2-Step + Half-Time)" }),
@@ -11,6 +34,27 @@ export const RHYTHM_PROFILES = Object.freeze([
 ]);
 
 const VALID_RHYTHM_PROFILE_SET = new Set(RHYTHM_PROFILES.map((p) => p.value));
+
+export function parseSetAuditQuery(search = "") {
+  const qs = new URLSearchParams(typeof search === "string" ? search : "");
+  const rawProfile = (qs.get("rhythm_profile") || "").trim();
+  const rawAuto = (qs.get("autorun") || "").trim().toLowerCase();
+  return {
+    build_dir: (qs.get("build_dir") || "").trim(),
+    audition_dir: (qs.get("audition_dir") || "").trim(),
+    wav: (qs.get("wav") || qs.get("wav_path") || "").trim(),
+    rhythm_profile: VALID_RHYTHM_PROFILE_SET.has(rawProfile) ? rawProfile : "",
+    transition: (qs.get("transition") || "").trim(),
+    audition_lab: (qs.get("audition_lab") || qs.get("audition_plan") || "").trim(),
+    audition_option: /^[A-D]$/i.test((qs.get("option") || qs.get("station") || "").trim())
+      ? (qs.get("option") || qs.get("station")).trim().toUpperCase()
+      : "",
+    audition_mode: ["ab", "abx"].includes((qs.get("mode") || "").trim().toLowerCase())
+      ? qs.get("mode").trim().toLowerCase()
+      : "",
+    autorun: rawAuto === "1" || rawAuto === "true" || rawAuto === "yes",
+  };
+}
 
 function finiteOrNull(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -364,10 +408,13 @@ export function normalizeReport(raw) {
   };
 }
 
-function makeEl(doc, tag, { className = "", text = null } = {}, ...children) {
+function makeEl(doc, tag, { className = "", text = null, dataset = null } = {}, ...children) {
   const node = doc.createElement(tag);
   if (className) node.className = className;
   if (text !== null && text !== undefined) node.textContent = String(text);
+  for (const [name, value] of Object.entries(dataset || {})) {
+    node.setAttribute(`data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, String(value));
+  }
   for (const child of children) {
     if (child !== null && child !== undefined) {
       node.append(child);
@@ -399,8 +446,23 @@ export function initSetAuditApp(doc = document, client = null) {
   const auxTbody = doc.getElementById("aux-tbody");
   const trimsOutput = doc.getElementById("trims-output");
   const copyTrimsBtn = doc.getElementById("copy-trims-btn");
+  const reviewSection = doc.getElementById("review-section");
+  const reviewOverallInput = doc.getElementById("review-overall-notes");
+  const reviewCopyBtn = doc.getElementById("review-copy-btn");
+  const reviewToast = doc.getElementById("review-toast");
+  const reviewOutput = doc.getElementById("review-output");
+  const storage = (() => {
+    try {
+      return typeof localStorage !== "undefined" ? localStorage : null;
+    } catch {
+      return null;
+    }
+  })();
 
   let currentReport = null;
+  let seamState = null;
+  let seamStorageKey = "";
+  let reviewToastTimer = null;
   let workspaceAudioPaths = [];
   const trimState = new Map();
   const slotProfileOverrides = new Map();
@@ -463,6 +525,39 @@ export function initSetAuditApp(doc = document, client = null) {
       null,
       2
     );
+  }
+
+  function renderReviewExport() {
+    if (!currentReport || !seamState || !reviewOutput) return;
+    reviewOutput.textContent = formatSeamReviewMarkdown(currentReport, seamState);
+  }
+
+  function commitSeamState(next) {
+    seamState = next;
+    writeStoredJson(storage, seamStorageKey, seamState);
+    renderReviewExport();
+  }
+
+  function makeSeamReviewCell(tx) {
+    const entry = seamState.transitions[tx.id] || { verdict: "", notes: "" };
+    const stack = makeEl(doc, "div", { className: "sa-profile-stack" });
+    const select = makeEl(doc, "select", { className: "pk-select sa-slot-profile" });
+    select.setAttribute("aria-label", `${tx.id} listener verdict`);
+    for (const v of SEAM_VERDICTS) {
+      const opt = makeEl(doc, "option", { text: v.label });
+      opt.value = v.value;
+      select.append(opt);
+    }
+    select.value = entry.verdict;
+    select.addEventListener("change", () => commitSeamState(updateSeamReview(seamState, tx.id, { verdict: select.value })));
+    const note = makeEl(doc, "input", { className: "pk-input sa-seam-note" });
+    note.type = "text";
+    note.placeholder = "Notes";
+    note.value = entry.notes;
+    note.setAttribute("aria-label", `${tx.id} listener notes`);
+    note.addEventListener("input", () => commitSeamState(updateSeamReview(seamState, tx.id, { notes: note.value })));
+    stack.append(select, note);
+    return makeEl(doc, "td", {}, stack);
   }
 
   function seekAndPlay(sec, label) {
@@ -545,6 +640,11 @@ export function initSetAuditApp(doc = document, client = null) {
       rhythmProfileSelect.value = report.rhythm_profile;
     }
     autoSelectMasterAudio(report.wav_path);
+
+    seamStorageKey = seamReviewStorageKey(report);
+    seamState = sanitizeSeamReviewState(report, readStoredJson(storage, seamStorageKey));
+    if (reviewOverallInput) reviewOverallInput.value = seamState.overall_notes;
+    if (reviewSection) reviewSection.hidden = report.transitions.length === 0;
 
     trimState.clear();
     const proposalBySlot = new Map();
@@ -702,7 +802,7 @@ export function initSetAuditApp(doc = document, client = null) {
       const tr = makeEl(
         doc,
         "tr",
-        {},
+        { dataset: { transitionId: String(tx.id || "") } },
         makeEl(doc, "td", {}, makeEl(doc, "code", { text: tx.id })),
         makeEl(doc, "td", {}, makeEl(doc, "code", { text: slotSpan })),
         makeEl(doc, "td", {}, makeEl(doc, "code", { text: tx.mode || "—" })),
@@ -746,7 +846,7 @@ export function initSetAuditApp(doc = document, client = null) {
       } else {
         tdBtn.textContent = "—";
       }
-      tr.append(tdBtn);
+      tr.append(tdBtn, makeSeamReviewCell(tx));
       transitionsTbody.append(tr);
     }
 
@@ -805,6 +905,7 @@ export function initSetAuditApp(doc = document, client = null) {
     }
 
     renderTrimExport();
+    renderReviewExport();
   }
 
   async function getAuditRequiredFields() {
@@ -897,6 +998,7 @@ export function initSetAuditApp(doc = document, client = null) {
       const res = await clasp.call("set_render_audit", args);
       if (gen !== loadGeneration) return;
       renderReport(res);
+      focusDeepLinkTransition();
     } catch (err) {
       if (gen !== loadGeneration) return;
       const msg = String(err?.message || "Audit failed.");
@@ -934,10 +1036,35 @@ export function initSetAuditApp(doc = document, client = null) {
       const text = await file.text();
       if (gen !== loadGeneration) return;
       const parsed = JSON.parse(text);
-      renderReport(parsed);
+      if (isAuditionManifest(parsed)) {
+        if (!lab) throw new Error("Audition Lab markup is unavailable on this page.");
+        lab.loadManifest(parsed);
+      } else {
+        renderReport(parsed);
+      }
     } catch (err) {
       if (gen !== loadGeneration) return;
       showError(`Invalid JSON file: ${err?.message || "parse error"}`);
+    }
+  });
+
+  reviewOverallInput?.addEventListener("input", () => {
+    if (seamState) commitSeamState({ ...seamState, overall_notes: reviewOverallInput.value });
+  });
+  reviewCopyBtn?.addEventListener("click", async () => {
+    if (!currentReport || !seamState) return;
+    try {
+      await navigator.clipboard.writeText(formatSeamReviewMarkdown(currentReport, seamState));
+      if (reviewToast) {
+        reviewToast.textContent = "Copied seam review Markdown.";
+        reviewToast.hidden = false;
+        if (reviewToastTimer) clearTimeout(reviewToastTimer);
+        reviewToastTimer = setTimeout(() => {
+          reviewToast.hidden = true;
+        }, 2400);
+      }
+    } catch {
+      showError("Clipboard copy unavailable in this browser context.");
     }
   });
 
@@ -954,8 +1081,50 @@ export function initSetAuditApp(doc = document, client = null) {
     }
   });
 
-  loadWorkspaceAudio();
-  return { renderReport, seekAndPlay };
+  const locationObj = doc.defaultView?.location || (typeof window !== "undefined" ? window.location : null);
+  const deepLink = parseSetAuditQuery(locationObj?.search || "");
+  const lab = initAuditionLab(doc, {
+    clasp,
+    storage,
+    showError,
+    clearError,
+    origin: locationObj?.origin || "",
+    initialOption: deepLink.audition_option,
+    blind: deepLink.audition_mode === "abx",
+  });
+  if (lab && deepLink.audition_lab) lab.loadFromQuery(deepLink.audition_lab);
+  if (deepLink.build_dir) buildDirInput.value = deepLink.build_dir;
+  if (deepLink.audition_dir) auditionDirInput.value = deepLink.audition_dir;
+  if (deepLink.rhythm_profile) rhythmProfileSelect.value = deepLink.rhythm_profile;
+
+  function focusDeepLinkTransition() {
+    if (!deepLink.transition) return;
+    const targetId = deepLink.transition.toUpperCase();
+    const row = Array.from(transitionsTbody.querySelectorAll("tr")).find(
+      (r) => String(r.getAttribute?.("data-transition-id") || "").toUpperCase() === targetId
+    );
+    if (row) {
+      row.classList.add("sa-focus-row");
+      if (typeof row.scrollIntoView === "function") {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  }
+
+  loadWorkspaceAudio().then(() => {
+    if (deepLink.wav) {
+      autoSelectMasterAudio(deepLink.wav);
+    }
+    if (deepLink.autorun && deepLink.build_dir) {
+      runAuditBtn.click();
+    }
+  });
+
+  const wrappedRenderReport = (raw) => {
+    renderReport(raw);
+    focusDeepLinkTransition();
+  };
+  return { renderReport: wrappedRenderReport, seekAndPlay, deepLink, lab };
 }
 
 if (typeof document !== "undefined" && document.getElementById("run-audit-btn")) {

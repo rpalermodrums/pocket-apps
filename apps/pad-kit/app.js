@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 import { ClaspClient } from "/clasp/v1/client.mjs";
+import { parsePadKitQuery } from "./query.mjs";
 
 const clasp = ClaspClient.fromDocument();
 
@@ -1210,7 +1211,7 @@ async function loadSource(path) {
   }
 }
 
-async function refreshFiles() {
+async function refreshFiles(preferredSource = null) {
   clearError();
   const listing = await clasp.listFiles({ workspace: state.workspace, kind: "audio", maxDepth: 3, limit: 300 });
   const files = (listing.entries || []).filter((f) => /\.wav$/i.test(f.path));
@@ -1228,7 +1229,17 @@ async function refreshFiles() {
     opt.textContent = f.path;
     els.sourceSelect.append(opt);
   }
-  const chosen = files.some((f) => f.path === state.sourcePath) ? state.sourcePath : files[0].path;
+  let chosen = null;
+  if (preferredSource) {
+    const clean = String(preferredSource).replace(/^\/+/, "");
+    chosen =
+      files.find((f) => f.path === clean)?.path ||
+      files.find((f) => f.path.endsWith(`/${clean}`) || f.path.endsWith(clean))?.path ||
+      null;
+  }
+  if (!chosen) {
+    chosen = files.some((f) => f.path === state.sourcePath) ? state.sourcePath : files[0].path;
+  }
   els.sourceSelect.value = chosen;
   await loadSource(chosen);
 }
@@ -1432,8 +1443,13 @@ window.addEventListener("resize", () => {
 
 async function init() {
   try {
+    const deepLink = parsePadKitQuery(window.location.search);
+    if (deepLink.store_root) {
+      els.storeRoot.value = deepLink.store_root;
+    }
     const info = await clasp.info();
-    state.workspace = info.default_workspace;
+    const matchedWs = deepLink.workspace && info.workspaces.find((ws) => ws.alias === deepLink.workspace);
+    state.workspace = matchedWs ? matchedWs.alias : info.default_workspace;
     els.wsSelect.replaceChildren(
       ...info.workspaces.map((ws) => {
         const opt = document.createElement("option");
@@ -1443,7 +1459,13 @@ async function init() {
       }),
     );
     els.wsSelect.value = state.workspace;
-    await refreshFiles();
+    await refreshFiles(deepLink.source || null);
+    if (deepLink.slices && state.sourceMeta) {
+      buildEqualSlices(deepLink.slices);
+    }
+    if (deepLink.detect && state.sourceMeta) {
+      await detectAttackHypotheses();
+    }
   } catch (err) {
     showError(err);
   }
